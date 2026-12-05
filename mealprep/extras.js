@@ -96,5 +96,12 @@ autoWeek();
   if(g.week&&g.week.some(d=>d.p.m||d.c.m)){S.week=g.week;S.have=[]}
   S.seeded.dahl1005=true;save()}catch(err){console.error(err)}})();
 
+/* una tantum: quiche di verdure nella settimana 7–11 dicembre 2026; brisé e sfoglia comprate, in Casa */
+(function seedQuiche1207(){try{if(S.seeded.quiche1207||!R("quiche"))return;S.seeded.quiche1207=true;if(!S.inventory)S.inventory=[];const today=iso(new Date());
+  const addInv=(name,o)=>{if(!S.inventory.some(it=>matchNames(it.name,name)))S.inventory.push({id:uid("v"),name,qty:"1 rotolo",where:"frigo",exp:null,priority:"auto",added:today,...o})};
+  addInv("pasta brisé",{priority:"breve"});addInv("pasta sfoglia",{});
+  if(S.weekStart==="2026-12-07"&&S.week&&today<="2026-12-11"){const res=putInWeek("quiche");if(res&&res.replaced)setTimeout(()=>toast(`Quiche nella settimana al posto di ${res.replaced.name.toLowerCase()}`),700)}
+  save()}catch(err){console.error(err)}})();
+
 show("settimana");}
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}

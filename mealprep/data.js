@@ -7,7 +7,7 @@
  oily: pesce azzurro (omega-3 EPA/DHA) · spicy: piccante (mai proposto)
  store (dolci): giorni in dispensa / giorni in frigo / mesi in freezer
  sugar: zuccheri aggiunti per pezzo (g) */
-const LIB_VERSION=8;
+const LIB_VERSION=9;
 const REPARTI=["Ortofrutta","Pesce","Carne","Frigo","Surgelati","Dispensa","Panetteria","Basi"];
 function M(r){if(Array.isArray(r))return r;if(r==="all")return[1,2,3,4,5,6,7,8,9,10,11,12];const[a,b]=r.split("-").map(Number);const o=[];let m=a;for(;;){o.push(m);if(m===b)break;m=m%12+1}return o}
 function I(list){return list.map(s=>{const[q,n,r]=s.split("|");return{q,n,r}})}
@@ -210,6 +210,13 @@ const LIB=[
  steps:["Spinaci scongelati e strizzati benissimo.","Frulla il tofu con le uova, unisci spinaci, parmigiano, sale e noce moscata.","Stendi la brisé nella teglia, bucherella, versa il ripieno.","180 °C per 40 minuti."],
  cons:"Frigo 3 giorni, freezer a fette 2 mesi.",par:"Lunga in forno: mettila presto.",think:"Perché strizzare gli spinaci? L'acqua in eccesso bagna la brisé da sotto e non cuoce.",
  draw:{vessel:"pan",base:"#D9A865",base2:"#2F5E28",slices:6,pieces:[{t:"leafy",c:"#2F5E28",n:20,s:.1}]}},
+{id:"quiche",name:"Quiche di verdure",role:"main",seasonal:"frittata",portions:5,protein:20,kcal:420,prepMin:20,cookMin:40,equip:"forno",temp:180,fridgeDays:3,freezer:true,withBase:true,family:"frumento",months:M("all"),
+ ing:I(["1 rotolo|pasta brisé|Frigo","5|uova|Frigo","250 g|ricotta|Frigo","40 g|parmigiano grattugiato|Frigo","100 ml|bevanda di soia|Frigo"]),
+ steps:["Accendi il forno a 180 °C statico (170 °C ventilato).","Cuoci le verdure della settimana in padella con un filo d'olio e un pizzico di sale, 10–12 minuti, finché hanno perso l'acqua: broccoli e carciofi a pezzetti piccoli, porri a rondelle sottili, spinaci e funghi finché appassiscono. Falle intiepidire.","Sbatti le uova con ricotta, parmigiano, bevanda di soia, sale, pepe e noce moscata fino a una crema liscia, poi unisci le verdure.","Stendi la brisé con la sua carta in una teglia da 24–26 cm, bucherella il fondo con la forchetta, versa il ripieno e ripiega i bordi verso l'interno.","Cuoci 40 minuti sul ripiano basso, finché il centro è rappreso e la superficie dorata. Falla riposare 10 minuti e tagliala in 5 fette.","Con la sfoglia al posto della brisé: cuoci prima il guscio vuoto 10 minuti a 200 °C, coperto di carta forno e legumi secchi, poi versa il ripieno e prosegui come sopra."],
+ cons:"Frigo 3 giorni. Freezer a fette fino a 2 mesi: scongela in frigo e scalda 10–15 minuti in forno a 180 °C, così il fondo torna croccante. Buona anche fredda o a temperatura ambiente.",
+ par:"Lunga in forno: infornala presto, e sull'altra griglia, alla stessa temperatura, metti le verdure del contorno.",
+ think:"Perché per la quiche si usa la brisé e non la sfoglia? La sfoglia si gonfia perché il vapore separa i suoi strati di burro; sotto un ripieno pesante e umido quel vapore non ha dove andare e il fondo resta molle. La brisé è un impasto compatto: regge il peso e resta friabile.",
+ draw:{vessel:"pan",base:"#D9A865",base2:"#EBCB73",slices:5,pieces:[{t:"floret",c:"#3F7A35",n:7,s:.09},{t:"round",c:"#8DB360",inner:"#E3EDC5",n:8,s:.07},{t:"cube",c:"#F7F4EA",n:6,s:.05}]}},
 {id:"tofu",name:"Tofu al forno con soia e sesamo",role:"main",portions:3,protein:20,kcal:240,prepMin:10,cookMin:25,equip:"forno",temp:200,fridgeDays:4,freezer:false,months:M("all"),
  ing:I(["400 g|tofu naturale|Frigo","3 cucchiai|salsa di soia|Dispensa","1 cucchiaio|semi di sesamo|Dispensa","1 cucchiaio|amido di mais|Dispensa"]),
  steps:["Tampona il tofu con carta, taglialo a cubi.","Condisci con soia e olio, poi spolvera con l'amido.","200 °C per 25 minuti, girando a metà. Sesamo alla fine."],
@@ -489,6 +496,7 @@ const META={
  cannellini_tonno:{carb:25,cold:true},
  frit_zucchine:{carb:4,cold:true},frit_asparagi:{carb:4,cold:true},
  frit_broccoli:{carb:4,cold:true,tl:[{t:"frulla",k:"prep",wo:5,alt:"Senza frullatore: sbriciola il tofu finissimo con la forchetta e sbattilo con le uova."}]},
+ quiche:{carb:23,diff:2,cold:true},
  torta_spinaci:{carb:28,diff:2,cold:true,tl:[{t:"frulla",k:"prep",wo:5,alt:"Senza frullatore: sbriciola il tofu finissimo con la forchetta e sbattilo con le uova."}]},
  tofu:{carb:6,cold:true,air:true},
  tempeh:{carb:9,diff:2,cold:true,air:true},
@@ -679,7 +687,7 @@ Object.assign(PLANT,{"rosmarino":"rosmarino","curcuma":"curcuma","cumino":"cumin
 const HERBS=new Set(["prezzemolo","basilico","menta","aneto","zenzero","capperi","cacao","rosmarino","curcuma","cumino","paprika","origano","alloro","curry","peperoncino","senape"]);
 
 /* Fonte proteica principale di ogni piatto: due principali della stessa settimana non ne condividono nessuna */
-const MAIN_SRC={frit_stagione:["uova"],merluzzo:["merluzzo"],merluzzo_cartoccio:["merluzzo"],merluzzo_piselli:["merluzzo"],polp_merluzzo:["merluzzo"],polp_tonno:["tonno","ceci"],polp_sgombro:["sgombro","ceci"],sugo_sgombro:["sgombro"],sardine:["sardine"],dahl:["lenticchie"],stufato:["fagioli","lenticchie"],lenticchie:["lenticchie"],cannellini_tonno:["fagioli","tonno"],frit_zucchine:["uova"],frit_broccoli:["uova"],frit_asparagi:["uova"],torta_spinaci:["tofu"],tofu:["tofu"],tempeh:["tempeh"],seitan:["seitan"],peperoni_ripieni:["tonno"],parmigiana:["mozzarella"],zuppa_ceci:["ceci"],vellutata_zucca:["lenticchie"],ragu_soia:["soia granulare"],polp_soia:["soia granulare"],pasta_lenticchie:["lenticchie"],pasta_piselli:["piselli"],
+const MAIN_SRC={frit_stagione:["uova"],quiche:["uova"],merluzzo:["merluzzo"],merluzzo_cartoccio:["merluzzo"],merluzzo_piselli:["merluzzo"],polp_merluzzo:["merluzzo"],polp_tonno:["tonno","ceci"],polp_sgombro:["sgombro","ceci"],sugo_sgombro:["sgombro"],sardine:["sardine"],dahl:["lenticchie"],stufato:["fagioli","lenticchie"],lenticchie:["lenticchie"],cannellini_tonno:["fagioli","tonno"],frit_zucchine:["uova"],frit_broccoli:["uova"],frit_asparagi:["uova"],torta_spinaci:["tofu"],tofu:["tofu"],tempeh:["tempeh"],seitan:["seitan"],peperoni_ripieni:["tonno"],parmigiana:["mozzarella"],zuppa_ceci:["ceci"],vellutata_zucca:["lenticchie"],ragu_soia:["soia granulare"],polp_soia:["soia granulare"],pasta_lenticchie:["lenticchie"],pasta_piselli:["piselli"],
  edamame_main:["edamame"],pollo_limone:["pollo"],polp_tacchino:["tacchino"],ragu_manzo:["manzo"],straccetti_pollo:["pollo"],maiale_mele:["maiale"],chili:["manzo","fagioli"],pollo_curry:["pollo","ceci"],insalata_pollo:["pollo"]};
 const SRC_KEYS=[["sgombro","sgombro"],["tonno","tonno"],["merluzzo","merluzzo"],["nasello","merluzzo"],["sardin","sardine"],["alici","alici"],["acciugh","alici"],["salmon","salmone"],["gamber","gamberi"],["lenticch","lenticchie"],["ceci","ceci"],["fagiol","fagioli"],["cannellini","fagioli"],["borlotti","fagioli"],["pisell","piselli"],["fave","fave"],["tofu","tofu"],["tempeh","tempeh"],["soia granulare","soia granulare"],["edamame","edamame"],["seitan","seitan"],["mozzarella","mozzarella"],["ricotta","ricotta"],["feta","feta"],["pollo","pollo"],["tacchino","tacchino"],["manzo","manzo"],["vitello","manzo"],["maiale","maiale"],["lonza","maiale"],["salmone","salmone"]];
 const SRC_FAM={merluzzo:"pesce",tonno:"pesce",sgombro:"pesce",sardine:"pesce",alici:"pesce",salmone:"pesce",gamberi:"pesce",lenticchie:"legumi",ceci:"legumi",fagioli:"legumi",piselli:"legumi",fave:"legumi",uova:"uova",tofu:"soia",tempeh:"soia","soia granulare":"soia",edamame:"soia",seitan:"seitan",mozzarella:"latticini",ricotta:"latticini",feta:"latticini",pollo:"carne bianca",tacchino:"carne bianca",manzo:"carne rossa",maiale:"carne rossa"};

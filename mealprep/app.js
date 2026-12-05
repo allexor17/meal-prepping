@@ -73,7 +73,7 @@ function monthsLabel(ms){if(!ms||ms.length>=12)return "tutto l'anno";const set=n
 /* ============ INVENTARIO DI CASA ============ */
 const INV_STOP=new Set(["di","del","della","delle","dei","degli","al","alla","allo","agli","ai","e","con","in","100%","bio","integrale","integrali","perlato","perlata","secche","secchi","secca","decorticate","decorticata","surgelati","surgelato","surgelate","freschi","fresche","fresco","fresca","naturale","grattugiato","grattugiata","lattina","lattine","scatola","fine","grosso","tipo","0%","g","kg","italiano","italiana","vergine","nazionale","classico","classica","confezione"]);
 const INV_FORM=["past","farin","crem","latt","bevand","yogurt","burr","oli","succ","polp","passat","concentrat","sem","fiocch","sug","pest","sals","biscott","crackers","grissin"];
-function invTokens(name){const n=String(name||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/c(?:o?u)s\s*c(?:o?u)s/g,"couscous").replace(/\bevo\b/g,"extravergine").replace(/[^a-z0-9%\s]/g," ");
+function invTokens(name){const n=String(name||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/c(?:o?u)s\s*c(?:o?u)s/g,"couscous").replace(/\bevo\b/g,"extravergine").replace(/brisee/g,"brise").replace(/[^a-z0-9%\s]/g," ");
   return[...new Set(n.split(/\s+/).filter(w=>w&&!INV_STOP.has(w)&&!/^\d+$/.test(w)).map(w=>w.length>3&&/[aeio]$/.test(w)?w.slice(0,-1):w))]}
 function matchNames(a,b){const A=invTokens(a),B=invTokens(b);if(!A.length||!B.length)return false;
   const fa=A.filter(t=>INV_FORM.includes(t)).sort().join(),fb=B.filter(t=>INV_FORM.includes(t)).sort().join();if(fa!==fb)return false;
@@ -97,6 +97,21 @@ function pinsOf(week,keepOk){const o=[];const pl=planned();(week||[]).forEach((d
   if(s.lock&&slotFilled(s)){o.push({i,keep:clone(s)});return}
   if(keepOk&&s.m&&!slotIssues(s).length){o.push({i,keep:clone(s)});return}
   if(!s.m&&s.k&&R(s.k)&&R(s.k).role==="main")o.push({i,k:s.k})}));return o}
+/* "Voglio farla questa settimana": mette un principale nella settimana in corso al posto di quello più simile
+ (stessa fonte proteica) o di quello che pesa meno sulla varietà; il resto della settimana non cambia.
+ Resta un desiderio della settimana: se rigeneri, il generatore lo tiene dentro. */
+function putInWeek(id){
+  const r=R(id);if(!r||r.role!=="main"||!S.week)return null;
+  if(!S.wish||S.wish.weekStart!==S.weekStart)S.wish={weekStart:S.weekStart,ids:[]};if(!S.wish.ids.includes(id))S.wish.ids.push(id);
+  if(weekMains(S.week).includes(r)){save();return{already:true}}
+  const pl=planned(),by=new Map();S.week.forEach(d=>["p","c"].forEach(m=>{const s=d[m];if(s&&s.m&&!s.lock&&pl[m]){if(!by.has(s.m))by.set(s.m,[]);by.get(s.m).push(s)}}));
+  const oily=[...by.keys()].filter(k=>R(k)&&R(k).oily).length;
+  const cand=[...by.entries()].map(([k,list])=>{const x=R(k);let sc=Math.abs(r.portions-list.length)*3+(list.length>r.portions?6:0);
+    if(x&&srcClash(r,[x]).length)sc-=100;if(x&&x.oily&&oily<=1)sc+=40;if(x&&x.fav)sc+=5;if(S.wish.ids.includes(k))sc+=500;return{k,list,sc}}).sort((a,b)=>a.sc-b.sc);
+  const out=cand[0];if(!out||out.sc>=500){save();return null}
+  const use=out.list.slice(0,Math.max(1,r.portions));use.forEach(s=>{s.m=id;if(r.withBase)s.b=null});
+  addBoosters(S.week,mulberry(hashStr(S.weekStart+id)));save();
+  return{replaced:R(out.k),n:use.length}}
 function weekMains(week){const o=new Set();(week||[]).forEach(d=>["p","c"].forEach(m=>{const s=d[m];if(s.m&&R(s.m))o.add(R(s.m));if(s.k&&R(s.k)&&R(s.k).role==="main")o.add(R(s.k))}));return[...o]}
 const stockMain=s=>!s.m&&s.k&&R(s.k)&&R(s.k).role==="main"?R(s.k):null;
 const srcClash=(r,list)=>{const a=srcOf(r);return list.filter(x=>x&&x!==r&&srcOf(x).some(s=>a.includes(s)))};
@@ -173,7 +188,7 @@ function jaccard(a,b){if(!a.size&&!b.size)return 1;let i=0;a.forEach(x=>b.has(x)
 /* ============ VARIABILITÀ ============ */
 function plantKey(name,rep){const n=name.trim().toLowerCase();if(PLANT[n])return PLANT[n];if(rep==="Ortofrutta")return n;return null}
 function weekPlants(week,addons=[]){const set=new Set(),herbs=new Set();aggregate(week,addons,[]).forEach(it=>{const k=plantKey(it.n,it.r);if(!k)return;(HERBS.has(k)?herbs:set).add(k)});return{set,herbs}}
-function weekFamilies(week){const f=new Set();eachUse(week,(r,d,m,k)=>{if(r.role==="base"&&r.family)f.add(r.family);if(r.withBase)f.add("riso")});return f}
+function weekFamilies(week){const f=new Set();eachUse(week,(r,d,m,k)=>{if(r.role==="base"&&r.family)f.add(r.family);if(r.withBase)f.add(r.family||"riso")});return f}
 function weekOily(week){const o=new Set();eachUse(week,r=>{if(r.oily)o.add(r.name)});return[...o]}
 
 /* ============ GENERATORE ============ */
@@ -217,10 +232,11 @@ function addBoosters(week,rnd){
   if(order.length)week.forEach(d=>{let g=0;while(dayNut(d).p<T.pmin&&g++<3){let meal=meals.length===1?meals[0]:slotNut(d.p).p<=slotNut(d.c).p?"p":"c";if(d[meal].x.length>=1||d[meal].lock)meal=meals.length===1?meal:meal==="p"?"c":"p";if(!free(d,meal))break;d[meal].x.push(order[o++%order.length]);n++}});
   // giornate corte di calorie: un'aggiunta sostanziosa (senza sforare le proteine); con pochi carboidrati, grassi buoni
   const kBase=["ceci","feta","edamame","uova"].filter(id=>itemOk(B(id)));const kOrder=shuffle(CARB_MAX?[...kBase,...["avocado","olio_crudo","noci_pasto"].filter(id=>itemOk(B(id)))]:kBase,rnd);
-  week.forEach(d=>{let g=0;while(dayNut(d).k<T.k-150&&g++<(CARB_MAX?5:2)){const used=new Set([...d.p.x,...d.c.x]),p=dayNut(d).p;
+  const kTolB=Math.max(60,Math.round(100*T.k/1800));
+  week.forEach(d=>{let g=0;while(dayNut(d).k<T.k-kTolB&&g++<(CARB_MAX?5:2)){const used=new Set([...d.p.x,...d.c.x]),p=dayNut(d).p;
     let meal=meals.length===1?meals[0]:slotNut(d.p).k<=slotNut(d.c).k?"p":"c";if(!free(d,meal)&&meals.length>1)meal=meal==="p"?"c":"p";if(!free(d,meal))break;
     // l'olio a crudo può stare in entrambi i pasti; le altre aggiunte una volta al giorno
-    const id=kOrder.find(x=>(!used.has(x)||(x==="olio_crudo"&&!d[meal].x.includes(x)))&&(p+B(x).protein<=T.pmax+5||B(x).protein<=3));if(!id)break;
+    const k0=dayNut(d).k;const id=kOrder.find(x=>(!used.has(x)||(x==="olio_crudo"&&!d[meal].x.includes(x)))&&(p+B(x).protein<=T.pmax+5||B(x).protein<=3)&&k0+B(x).kcal<=T.k+kTolB);if(!id)break;
     d[meal].x.push(id);n++}});
   return n;
 }
@@ -253,15 +269,18 @@ function genWeek(weekStart,seed,opts,relax){
   const urgent=(S.inventory||[]).filter(it=>effPriority(it)==="breve"&&pool.some(r=>ingOf(r).some(i=>matchNames(it.name,i.n))));
   const pick=(arr,ex)=>{const c=arr.filter(r=>!ex.has(r.id));if(!c.length)return null;const tot=c.reduce((a,r)=>a+weight(r),0);let x=rnd()*tot;for(const r of c){x-=weight(r);if(x<=0)return r}return c[c.length-1]};
   const ok=(r,day)=>day<=r.fridgeDays||r.freezer;
+  // "Voglio farla questa settimana": principali chiesti per questa settimana, sempre dentro
+  const wishIds=[...new Set([...(S.wish&&S.wish.weekStart===weekStart?S.wish.ids:[]),...(opts.force||[])])];
+  const force=wishIds.map(R).filter(r=>r&&r.role==="main"&&allowed(r)&&!pinR.includes(r)),forceSet=new Set(force.map(r=>r.id));
   let best=null;
   for(let att=0;att<350;att++){
-    const chosen=[],ex=new Set(pinR.map(r=>r.id));let por=0,overlap=0;const want=F>=8?(rnd()<.85?4:3):F>=4?(rnd()<.85?3:2):1;
-    if(hasOily&&!pinR.some(r=>r.oily)&&rnd()<.85){const o=pick(mains.filter(r=>r.oily),ex);if(o){chosen.push(o);ex.add(o.id);por+=o.portions;if(prevIds.has(o.id))overlap++}}
+    const chosen=[...force],ex=new Set([...pinR.map(r=>r.id),...forceSet]);let por=force.reduce((a,r)=>a+r.portions,0),overlap=0;const want=F>=8?(rnd()<.85?4:3):F>=4?(rnd()<.85?3:2):1;
+    if(hasOily&&!pinR.some(r=>r.oily)&&!force.some(r=>r.oily)&&rnd()<.85){const o=pick(mains.filter(r=>r.oily&&!srcClash(r,[...pinR,...chosen]).length),ex);if(o){chosen.push(o);ex.add(o.id);por+=o.portions;if(prevIds.has(o.id))overlap++}}
     while((por<F||chosen.length+pinR.length<want)&&chosen.length<5){const r=pick(relax?mains:mains.filter(m=>!srcClash(m,[...pinR,...chosen]).length),ex);if(!r)break;ex.add(r.id);if(prevIds.has(r.id)){if(overlap>=1)continue;overlap++}chosen.push(r);por+=r.portions}
     if(por<F&&!relax)continue;
     let tokens=[];chosen.forEach(r=>{for(let i=0;i<r.portions;i++)tokens.push(r)});
     tokens.sort((a,b)=>(a.freezer-b.freezer)||(a.fridgeDays-b.fridgeDays)||(rnd()-.5));
-    if(!relax){while(tokens.length>F){const k=tokens.map(t=>t.freezer).lastIndexOf(true);if(k<0)break;tokens.splice(k,1)}
+    if(!relax){while(tokens.length>F){const k=tokens.map(t=>t.freezer&&!forceSet.has(t.id)).lastIndexOf(true);if(k<0)break;tokens.splice(k,1)}
       if(tokens.length>F)continue}
     tokens.sort((a,b)=>a.fridgeDays-b.fridgeDays||(rnd()-.5));
     const slots=new Array(10).fill(null);let valid=true,lunchMiss=0,holes=0;const rest=tokens.slice();
@@ -742,6 +761,9 @@ function showDetail(id){
     action=`<div class="panel stack"><div class="row"><button class="btn sm" type="button" id="prog">${inProg?"✓ In programma domenica (togli)":"Metti in programma domenica"}</button></div>
       <p class="small muted">In programma: gli ingredienti entrano nella spesa e i tempi nel piano.</p>
       <div class="row"><span class="small"><b>L'hai già preparato?</b> Aggiungi ${r.portions} ${r.role==="dolce"?"pezzi":"porzioni"}:</span>${where.map(w=>`<button class="btn ghost sm" type="button" data-add="${w}">${r.role==="fermento"?"barattolo avviato oggi":"in "+w}</button>`).join("")}</div></div>`}
+  if(r.role==="main"&&S.week){const inW=weekMains(S.week).includes(r),wish=!!(S.wish&&S.wish.weekStart===S.weekStart&&S.wish.ids.includes(r.id));
+    action=`<div class="panel stack"><div class="row"><button class="btn sm" type="button" id="wantWeek" ${inW||w.length?"disabled":""}>${inW?"✓ È nella settimana":"Voglio farla questa settimana"}</button>${wish?`<button class="btn ghost sm" type="button" id="unwish">Non tenerla fissa</button>`:""}</div>
+      <p class="small muted">${inW?(wish?"Resta nella settimana anche se rigeneri.":"Questa settimana c'è già."):"Prende il posto del principale più simile; il resto della settimana non cambia. Resta anche se rigeneri."}</p></div>`}
   el.innerHTML=`<div class="row"><button class="btn ghost sm" type="button" id="back">← Indietro</button><span style="flex:1"></span><button class="star" type="button" id="fav" aria-pressed="${!!r.fav}" aria-label="Preferita">${r.fav?"★":"☆"}</button><button class="btn sm" type="button" id="edit">Modifica</button></div>
     ${picHTML(r,"hero")}
     <div class="eyebrow">${ROLE[r.role]||""}</div><h2>${esc(r.name)}</h2>
@@ -769,6 +791,9 @@ function showDetail(id){
   el.querySelector("#fav").addEventListener("click",e=>{r.fav=!r.fav;save();e.currentTarget.setAttribute("aria-pressed",r.fav);e.currentTarget.textContent=r.fav?"★":"☆";toast(r.fav?"Aggiunta alle preferite":"Tolta dalle preferite")});
   const pg=el.querySelector("#prog");pg&&pg.addEventListener("click",()=>{const i=S.addons.indexOf(r.id);i>=0?S.addons.splice(i,1):S.addons.push(r.id);save();toast(i>=0?"Tolta dal programma":"In programma domenica: è nella spesa");showDetail(id)});
   el.querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click",()=>{addStock(r.id,r.portions,b.dataset.add);toast("Aggiunto alle scorte");showDetail(id)}));
+  const ww=el.querySelector("#wantWeek");ww&&ww.addEventListener("click",()=>{const res=putInWeek(r.id);if(!res){toast("Non trovo un pasto da sostituire: togli un lucchetto o cambia un pasto a mano");return}
+    if(res.already){toast("È già nella settimana");showDetail(id);return}toast(`Al posto di ${res.replaced.name.toLowerCase()} (${res.n} ${res.n===1?"pasto":"pasti"})`);show("settimana")});
+  const uw=el.querySelector("#unwish");uw&&uw.addEventListener("click",()=>{S.wish.ids=S.wish.ids.filter(x=>x!==r.id);save();toast("Non più fissa: se rigeneri può cambiare");showDetail(id)});
   document.getElementById("viewTitle").textContent=ROLE[r.role]||"Ricetta";drawCanvases();window.scrollTo(0,0);
 }
 let draft=null;
