@@ -42,10 +42,11 @@ function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);
 function blob(c,x,y,r,R,j){c.beginPath();for(let i=0;i<=9;i++){const a=i/9*6.283,q=r*(1-j/2+R()*j);i?c.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q):c.moveTo(x+Math.cos(a)*q,y+Math.sin(a)*q)}c.closePath()}
 function drawCanvases(){document.querySelectorAll("canvas[data-draw]").forEach(cv=>{const r=R(cv.dataset.draw);if(r&&r.draw)drawDish(cv,r.draw,r.id)})}
 function drawDish(cv,spec,key){
-  const dpr=Math.min(2,window.devicePixelRatio||1),W=cv.clientWidth||300,H=W*.75;cv.width=W*dpr;cv.height=H*dpr;
+  const th=cv.classList.contains("thumb"),dpr=th?3:Math.min(2,window.devicePixelRatio||1),W=cv.clientWidth||300,H=th?W:W*.75;cv.width=W*dpr;cv.height=H*dpr;
   const c=cv.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);const Rn=rng([...key].reduce((a,ch)=>a*31+ch.charCodeAt(0),7));
   c.fillStyle=cssv("--table")||"#D9E0D6";c.fillRect(0,0,W,H);
   const cx=W/2,cy=H/2,Rad=Math.min(W,H)*.44;let area,pan=null;
+  if(cv.classList.contains("thumb")){const z=spec.vessel==="pan"?1.35:1.75;c.translate(cx+(spec.vessel==="pan"?Rad*.12*z:0),cy);c.scale(z,z);c.translate(-cx,-cy)}
   c.save();c.shadowColor="rgba(0,0,0,.22)";c.shadowBlur=14;c.shadowOffsetY=5;
   if(spec.vessel==="plate"){c.fillStyle="#F6F5EF";c.beginPath();c.arc(cx,cy,Rad,0,7);c.fill();c.restore();c.strokeStyle="#E1E0D6";c.lineWidth=2;c.beginPath();c.arc(cx,cy,Rad*.74,0,7);c.stroke();
     const fr=Rad*.66;area=()=>{const a=Rn()*6.283,d=Math.sqrt(Rn())*fr;return[cx+Math.cos(a)*d,cy+Math.sin(a)*d]};if(spec.pastaBed){c.fillStyle=spec.pastaBed;blob(c,cx,cy,Rad*.6,Rn,.12);c.fill()}}
@@ -85,23 +86,13 @@ let rsz;window.addEventListener("resize",()=>{clearTimeout(rsz);rsz=setTimeout((
 
 
 /* ============ AVVIO ============ */
-/* chi apre Schiscia per la prima volta fa il questionario; gli altri trovano la loro settimana */
-if(!S.profile){startOnboarding()}else{
-autoWeek();
-/* una tantum: dahl dalle scorte lunedì a pranzo e martedì a cena (settimana 5–9 ottobre 2026) */
-(function seedDahl1005(){try{if(S.seeded.dahl1005||S.weekStart!=="2026-10-05"||!S.week||!R("dahl")||iso(new Date())>"2026-10-09")return;
-  const have=stockCount("dahl","freezer");if(have<2)addStock("dahl",2-have,"freezer","2026-09-28");
-  S.week[0].p={...emptySlot(),k:"dahl"};S.week[1].c={...emptySlot(),k:"dahl"};
-  S.seed=(S.seed||1)+1;const g=generateWeek(S.weekStart,S.seed,{inv:true,pins:pinsOf(S.week)});
-  if(g.week&&g.week.some(d=>d.p.m||d.c.m)){S.week=g.week;S.have=[]}
-  S.seeded.dahl1005=true;save()}catch(err){console.error(err)}})();
-
-/* una tantum: quiche di verdure nella settimana 7–11 dicembre 2026; brisé e sfoglia comprate, in Casa */
-(function seedQuiche1207(){try{if(S.seeded.quiche1207||!R("quiche"))return;S.seeded.quiche1207=true;if(!S.inventory)S.inventory=[];const today=iso(new Date());
-  const addInv=(name,o)=>{if(!S.inventory.some(it=>matchNames(it.name,name)))S.inventory.push({id:uid("v"),name,qty:"1 rotolo",where:"frigo",exp:null,priority:"auto",added:today,...o})};
-  addInv("pasta brisé",{priority:"breve"});addInv("pasta sfoglia",{});
-  if(S.weekStart==="2026-12-07"&&S.week&&today<="2026-12-11"){const res=putInWeek("quiche");if(res&&res.replaced)setTimeout(()=>toast(`Quiche nella settimana al posto di ${res.replaced.name.toLowerCase()}`),700)}
-  save()}catch(err){console.error(err)}})();
-
-show("settimana");}
+/* A chi usava Schiscia da prima dei profili (lei) la cucina per due si accende da sola dal lunedì dopo, una volta:
+   la settimana in corso resta com'è. Agli altri si propone soltanto. */
+function seedDuo(){try{if(S.seeded.duo0104)return;S.seeded.duo0104=true;if(S.profile&&S.profile.legacy&&!S.partner){const nm=nextMonday();startDuo(nm>S.weekStart?nm:S.weekStart,{name:"Lui"});S.seeded.duoSeen=true}save()}catch(err){console.error(err)}}
+function boot(){
+  /* chi apre Schiscia per la prima volta fa il questionario; gli altri trovano la giornata di oggi */
+  if(!S.profile){startOnboarding();return}
+  autoWeek();seedDuo();show("oggi")}
+{const m=location.hash.match(/^#s=([A-Za-z0-9_-]+)/);if(m)openGuest(m[1]).catch(e=>{console.error(e);GUEST=null;S=load();applyProfile();boot();toast("Il link è incompleto: fattelo rimandare")});else boot()}
+window.addEventListener("hashchange",()=>{if(/^#s=/.test(location.hash))location.reload()});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}

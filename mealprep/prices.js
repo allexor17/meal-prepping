@@ -164,7 +164,18 @@ const PRICES={
  // Per altri profili
  "senape":{size:200,unit:"g",min:1.20,max:2.50},
  "avocado":{size:1,unit:"pz",min:0.90,max:1.60,bulk:true},
- "pomodorini":{size:500,unit:"g",min:1.50,max:3.00}
+ "pomodorini":{size:500,unit:"g",min:1.50,max:3.00},
+ // Dicembre: inverno e cucina per due (stime)
+ "crauti":{size:500,unit:"g",min:1.20,max:2.60},
+ "sfoglie per lasagne":{size:250,unit:"g",min:1.30,max:2.60},
+ "scamorza":{size:250,unit:"g",min:2.20,max:3.60},
+ "verza":{size:1000,unit:"g",min:1.60,max:2.60,bulk:true},
+ "mais in lattina":{size:1,unit:"pz",min:0.60,max:1.10},
+ "pinoli":{size:25,unit:"g",min:1.90,max:3.20},
+ "sardine in scatola":{size:1,unit:"pz",min:1.10,max:2.30},
+ "spezzatino di manzo":{size:1000,unit:"g",min:11.00,max:16.00,bulk:true},
+ "cotechino precotto":{size:1,unit:"pz",min:3.50,max:7.00},
+ "pasta sfoglia":{size:1,unit:"pz",min:1.10,max:1.90}
 };
 const PRICE_SOURCE="Stime da prezzi online Coop (Unicoop Firenze) e dal tuo scontrino Coop del 27 settembre 2026. Tocca un prezzo per correggerlo.";
 const PRICE_SOURCE_GENERIC="Stime da prezzi online Coop (Unicoop Firenze), settembre 2026. Tocca un prezzo per correggerlo con quello del tuo supermercato: l'app se lo ricorda.";

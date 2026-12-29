@@ -136,12 +136,14 @@ function withProfile(P,fn){const tmp=S.profile;S.profile=P;applyProfile();try{re
 const showNums=()=>!S.profile||!S.profile.nums||S.profile.nums.mode!=="none";
 function applyProfile(){const P=S.profile;if(!P)return;const t=targetsOf(P);
   KCAL_TARGET=t.kcal;PROT_MIN=t.pmin;PROT_MAX=t.pmax;MEAL_PROT_MIN=Math.round(t.pmin*.6875);
-  CARB_MAX=(CARB_MODES.find(c=>c.k===P.carbs)||CARB_MODES[0]).max;PF=portionFactors(t,P.carbs)}
+  CARB_MAX=(CARB_MODES.find(c=>c.k===P.carbs)||CARB_MODES[0]).max;PF=portionFactors(t,P.carbs);applyPartner()}
 /* Quote della giornata: se colazione, spuntino o un pasto sono fuori dall'app, gli obiettivi riguardano solo il resto */
 const SH_K={col:.17,spu:.07,p:.38,c:.38},SH_P={col:.24,spu:.09,p:.335,c:.335};
 function planned(P=S.profile){const m=(P&&P.meals)||"pc",sn=!P||P.snacks!==false;return{col:sn,spu:sn,p:m!=="c",c:m!=="p"}}
-function dayT(){const pl=planned();let sk=0,sp=0;for(const k in pl)if(pl[k]){sk+=SH_K[k];sp+=SH_P[k]}
-  const nm=(pl.p?1:0)+(pl.c?1:0);return{k:Math.round(KCAL_TARGET*sk),pmin:Math.round(PROT_MIN*sp),pmax:Math.round(PROT_MAX*sp),meal:MEAL_PROT_MIN*nm/2,carb:CARB_MAX?Math.round(CARB_MAX*sk):0,full:sk>.99}}
+function dayT(w="a",i){const pl=planned(),b=w==="b"&&PB,duo=duoOn(),K=b?TB.kcal:KCAL_TARGET,P0=b?TB.pmin:PROT_MIN,P1=b?TB.pmax:PROT_MAX;let sk=0,sp=0,nm=0;
+  for(const k in pl){let on=pl[k];if(on&&(k==="col"||k==="spu")&&b)on=PB.snacks;if(on&&(k==="p"||k==="c")&&duo&&typeof i==="number"){const s=S.week&&S.week[i]?S.week[i][k]:null;on=eats(s,i,k,w)}
+    if(on){sk+=SH_K[k];sp+=SH_P[k];if(k==="p"||k==="c")nm++}}
+  return{k:Math.round(K*sk),pmin:Math.round(P0*sp),pmax:Math.round(P1*sp),meal:(b?Math.round(TB.pmin*.6875):MEAL_PROT_MIN)*nm/2,carb:!b&&CARB_MAX?Math.round(CARB_MAX*sk):0,full:sk>.99}}
 
 /* ---------- compatibilità: perché una ricetta non va bene ---------- */
 function whyNot(r,P=S.profile){
@@ -170,7 +172,7 @@ function whyNot(r,P=S.profile){
 /* Durante la generazione della settimana le risposte si memorizzano: il profilo non cambia a metà */
 let MEMO=null;
 function memo(key,fn){if(!MEMO)return fn();if(MEMO.has(key))return MEMO.get(key);const v=fn();MEMO.set(key,v);return v}
-const allowed=(r,P=S.profile)=>P===S.profile?memo("a"+r.id,()=>!whyNot(r,P).length):!whyNot(r,P).length;
+const allowed=(r,P=S.profile)=>P===S.profile?memo("a"+r.id,()=>!whyNot(r,P).length):P&&P===PB?memo("b"+r.id,()=>!whyNot(r,P).length):!whyNot(r,P).length;
 /* Colazioni, spuntini, aggiunte e frutta: stessi filtri, più i carboidrati e le uova sode (servono i fornelli) */
 function itemWhy(x,P=S.profile,kind){if(!P||!x)return[];const out=[];const cats=itemCats(x);const diet=pfDiet(P);
   diet.no.forEach(c=>{if(cats.has(c)&&!out.length)out.push({k:"diet",t:`contiene ${catHit(x,c)}`})});
@@ -181,10 +183,11 @@ function itemWhy(x,P=S.profile,kind){if(!P||!x)return[];const out=[];const cats=
   if(P.carbs==="keto"&&c>(kind==="frutta"?8:10))out.push({k:"carb",t:`${c} g di carboidrati`});
   if(P.carbs==="low"&&c>(kind==="frutta"?20:30))out.push({k:"carb",t:`${c} g di carboidrati`});
   return out}
-const itemOk=(x,P,kind)=>!P||P===S.profile?memo("i"+(kind||"")+(x.id||x.n),()=>!itemWhy(x,S.profile,kind).length):!itemWhy(x,P,kind).length;
+const itemOk=(x,P,kind)=>!P||P===S.profile?memo("i"+(kind||"")+(x.id||x.n),()=>!itemWhy(x,S.profile,kind).length):P===PB?memo("j"+(kind||"")+(x.id||x.n),()=>!itemWhy(x,P,kind).length):!itemWhy(x,P,kind).length;
 /* Pesi: quanto spesso proporla, senza escluderla */
-function likeW(r,P=S.profile){return P===S.profile?memo("w"+r.id,()=>likeW_(r,P)):likeW_(r,P)}
+function likeW(r,P=S.profile){return P===S.profile?memo("w"+r.id,()=>likeW_(r,P)):memo("v"+r.id,()=>likeW_(r,P))}
 function likeW_(r,P){if(!P)return 1;let w=1;const seen=new Set();ingNames(r).forEach(n=>likeMatches(n,P).forEach(m=>{if(seen.has(m.k))return;seen.add(m.k);if(m.lv==="meno")w*=.35;if(m.lv==="piu")w*=1.8}));
+  const rt=r.rate&&r.rate[P.partner?"b":"a"];if(rt)w*=Math.pow(1.3,clampN(rt,-4,4));
   if(r.less)w*=.3;if(P.skill==="base"&&(r.diff||1)===2)w*=.5;if(P.skill==="medio"&&(r.diff||1)===3)w*=.5;
   if((r.spicy||itemCats(r).has("piccante"))&&P.spicy==="poco")w*=.4;
   return clampN(w,.1,3.5)}
@@ -248,18 +251,20 @@ function fasterWith(P,k){const Q={...P,tools:{...P.tools,[k]:true}};return S.rec
 function buyAdvice(P=S.profile){if(!P)return[];return TOOLS.filter(t=>!P.tools[t.k]&&!(t.k==="frulla"&&P.tools.bimby)&&!(t.k==="trita"&&P.tools.bimby)).map(t=>{const Q={...P,tools:{...P.tools,[t.k]:true}};const g=unlockDiff(P,Q).gained.filter(r=>r.role!=="fermento"||t.k==="bilancia");const f=fasterWith(P,t.k);return{t,g,f}}).filter(x=>x.g.length||x.f.length).sort((a,b)=>(b.g.length*3+b.f.length)-(a.g.length*3+a.f.length)).slice(0,3)}
 
 /* ---------- impatto sulla settimana in corso ---------- */
-function slotIssues(s){const out=[];["m","b","s","k"].forEach(k=>{const r=s[k]&&R(s[k]);if(r){const w=whyNot(r);if(w.length)out.push({name:r.name,t:w[0].t})}});
-  (s.x||[]).forEach(id=>{const b=B(id);if(b&&!itemOk(b))out.push({name:b.name,t:itemWhy(b)[0].t})});return out}
+function slotIssues(s,i=0,m="p"){const out=[],seen=new Set();const push=(name,t)=>{const k=name+t;if(!seen.has(k)){seen.add(k);out.push({name,t})}};const duo=duoOn();
+  eaters(s,i,m).forEach(w=>{const P=profOf(w),who=duo?` (${nameOfW(w)})`:"";const chk=r=>{if(!r)return;const x=w==="b"?whyNot(r,PB):whyNot(r);if(x.length)push(r.name,x[0].t+who)};
+    chk(R(mainIdOf(s,w)));if(s.b&&(!duo||eatsBase(s,w)))chk(R(s.b));chk(R(s.s));const k=s.k&&R(s.k);if(k&&!(k.role==="main"&&w==="b"&&s.q))chk(k);
+    ((duo&&w==="b"?s.y:s.x)||[]).forEach(id=>{const b=B(id);if(b&&!itemOk(b,P))push(b.name,itemWhy(b,P)[0].t+who)})});return out}
 const slotFilled=s=>!!(s&&(s.m||s.b||s.s||s.k));
 function weekImpact(){if(!S.week||!S.profile)return[];const pl=planned();const out=[];
-  S.week.forEach((d,i)=>["p","c"].forEach(m=>{const s=d[m];if(s.lock)return;const is=slotIssues(s);
+  S.week.forEach((d,i)=>["p","c"].forEach(m=>{const s=d[m];if(s.lock)return;const is=slotIssues(s,i,m);if(duoOn()&&pl[m]&&!eaters(s,i,m).length)return;
     if(!pl[m]&&slotFilled(s))out.push({i,m,off:true,is:[]});else if(pl[m]&&!slotFilled(s))out.push({i,m,empty:true,is:[]});else if(pl[m]&&is.length)out.push({i,m,is})}));return out}
 /* Colazioni e spuntini non si cucinano la domenica: si aggiornano subito */
 function refreshSnacks(){if(!S.week)return 0;let n=0;const pl=planned();
   S.week.forEach(d=>{if(!d.sn)d.sn={col:{id:null,f:null},spu:{id:null,f:null}};["col","spu"].forEach(t=>{const x=d.sn[t];const sn=x.id&&SN(x.id);const fr=x.f&&FRT(x.f);
     if(!pl[t]){if(x.id){x.id=null;x.f=null;n++}return}
-    if(!x.id||(sn&&!itemOk(sn))){x.id=null;x.f=null;n++}else if(fr&&!itemOk(fr,undefined,"frutta")){x.f=null;n++}})});
-  (S.week||[]).forEach(d=>["p","c"].forEach(m=>{const s=d[m];if(s.lock)return;s.x=(s.x||[]).filter(id=>{const b=B(id);return b&&itemOk(b)})}));
+    if(!x.id||(sn&&(!itemOk(sn)||(duoOn()&&PB.snacks&&!itemOk(sn,PB))))){x.id=null;x.f=null;n++}else if(fr&&!itemOk(fr,undefined,"frutta")){x.f=null;n++}})});
+  (S.week||[]).forEach(d=>["p","c"].forEach(m=>{const s=d[m];if(s.lock)return;s.x=(s.x||[]).filter(id=>{const b=B(id);return b&&itemOk(b)});if(PB)s.y=(s.y||[]).filter(id=>{const b=B(id);return b&&itemOk(b,PB)})}));
   if(n&&pl.col)fillSnacks(S.week,weekMonth(),mulberry((S.seed||1)*31+n),true);return n}
 function applyToWeek(){const pins=pinsOf(S.week,true);S.seed=(S.seed||1)+1;const g=generateWeek(S.weekStart,S.seed,{pins});S.week=g.week;S.have=[];save();return g}
 
@@ -325,7 +330,7 @@ function profileAction(P,g,k,el){
     case"spicy":P.spicy=k;return true;
     case"like":{const nx=LV_NEXT[P.likes[k]];if(nx)P.likes[k]=nx;else if(k.startsWith("i:"))P.likes[k]="mai";else delete P.likes[k];return true}
     case"likedel":delete P.likes[k];return true;
-    case"likeadd":{const inp=document.getElementById("likeName");const v=inp&&inp.value.trim();if(!v){toast("Scrivi un cibo");return false}
+    case"likeadd":{const inp=(el&&el.closest(".addlike")||document).querySelector("input");const v=inp&&inp.value.trim();if(!v){toast("Scrivi un cibo");return false}
       const g=visibleGroups(P).find(g=>norm(g.l)===norm(v)||groupHit(g,v));if(g)P.likes[g.k]=k;else P.likes["i:"+v.toLowerCase()]=k;return true}
     case"nmode":P.nums.mode=k;return true;case"sex":P.nums.body.sex=k;return true;case"act":P.nums.body.act=k;return true;case"wgoal":P.nums.body.goal=k;return true;case"size":P.nums.size=k;return true;
     case"tool":P.tools[k]=!P.tools[k];return true;case"burn":P.fornelli=clampN((+P.fornelli||0)+(+k),0,4);return true;
@@ -350,10 +355,14 @@ const ONB_STEPS=[
  {k:"week",t:"La tua settimana",s:"",f:P=>secWeek(P)},
  {k:"summary"}
 ];
+ONB_STEPS.splice(1,0,{k:"house",t:"Per chi cucini?",s:"",f:()=>`<div class="optgrid"><button class="opt" type="button" data-house="1" aria-pressed="${!onb.D.on}"><b>Solo per me</b><span>Porzioni singole, dieci pasti.</span></button><button class="opt" type="button" data-house="2" aria-pressed="${!!onb.D.on}"><b>In due</b><span>Anche se mangiate cose diverse: base e contorno in comune, piatti principali diversi quando serve.</span></button></div>`});
+ONB_STEPS.splice(ONB_STEPS.length-1,0,{k:"partner",on:()=>onb.D.on,t:"Chi mangia con te",s:"Poi tutto si cambia dal profilo.",f:()=>secDuo(onb.D,true)});
+const onbStep=()=>ONB_STEPS[onb.i];
+function onbMove(n){do{onb.i+=n}while(onbStep()&&onbStep().on&&!onbStep().on())}
 let onb=null;
-function startOnboarding(fromProfile){onb={i:0,P:fixProfile(fromProfile&&S.profile?clone(S.profile):blankProfile()),redo:!!fromProfile};if(onb.redo){onb.P.legacy=false;onb.i=1}document.body.classList.add("onb-open");document.getElementById("onb").hidden=false;renderOnb()}
+function startOnboarding(fromProfile){onb={i:0,P:fixProfile(fromProfile&&S.profile?clone(S.profile):blankProfile()),redo:!!fromProfile,D:S.partner?fixPartner(clone(S.partner)):{...blankPartner(),on:false}};if(onb.redo){onb.P.legacy=false;onb.i=1}document.body.classList.add("onb-open");document.getElementById("onb").hidden=false;renderOnb()}
 function endOnboarding(){document.body.classList.remove("onb-open");document.getElementById("onb").hidden=true;onb=null}
-function renderOnb(){const el=document.getElementById("onb");const st=ONB_STEPS[onb.i],P=onb.P;const total=ONB_STEPS.length-1;
+function renderOnb(){const el=document.getElementById("onb");const st=onbStep(),P=onb.P;const total=ONB_STEPS.length-1;
   const prog=`<div class="onb-prog" aria-hidden="true"><i style="width:${Math.round(onb.i/total*100)}%"></i></div>`;
   let body="";
   if(st.k==="welcome")body=`<div class="onb-hero"><img src="icon-192.png" alt="" width="72" height="72"><h1>Schiscia</h1><p class="lead">Il menu della settimana, la spesa e il piano per cucinare tutto in un pomeriggio.</p></div>
@@ -368,14 +377,16 @@ function renderOnb(){const el=document.getElementById("onb");const st=ONB_STEPS[
   else body=`<h2>${esc(st.t)}</h2>${st.s?`<p class="muted">${esc(st.s)}</p>`:""}<div id="onbSec">${st.f(P)}</div>`;
   const canNext=!st.ok||st.ok(P);
   el.innerHTML=`<div class="onb-in">${prog}${body}<div class="onb-nav">${onb.i>0?`<button class="btn ghost" type="button" id="onbBack">Indietro</button>`:onb.redo?`<button class="btn ghost" type="button" id="onbCancel">Annulla</button>`:"<span></span>"}<button class="btn" type="button" id="onbNext" ${canNext?"":"disabled"}>${st.k==="welcome"?"Inizia":st.k==="summary"?(onb.redo?"Salva il profilo":"Crea la mia prima settimana"):"Avanti"}</button></div></div>`;
-  const sec=el.querySelector("#onbSec");if(sec)bindProfileControls(sec,P,(g,k,noRedraw)=>{if(noRedraw){const b=el.querySelector("#onbNext");if(b)b.disabled=!(!st.ok||st.ok(P));return}const y=window.scrollY;renderOnb();window.scrollTo(0,y)});
+  const sec=el.querySelector("#onbSec");if(sec&&!["house","partner"].includes(st.k))bindProfileControls(sec,P,(g,k,noRedraw)=>{if(noRedraw){const b=el.querySelector("#onbNext");if(b)b.disabled=!(!st.ok||st.ok(P));return}const y=el.scrollTop;renderOnb();el.scrollTop=y});
+  el.querySelectorAll("[data-house]").forEach(b=>b.addEventListener("click",()=>{onb.D.on=b.dataset.house==="2";renderOnb()}));if(st.k==="partner")bindDuo(sec,onb.D,g=>{if(g==="num")return;const y=el.scrollTop;renderOnb();el.scrollTop=y});
   const nm=el.querySelector("#onbName");nm&&nm.addEventListener("input",()=>P.name=nm.value.trim());
-  const imp=el.querySelector("#onbImport");imp&&imp.addEventListener("change",e=>importBackupFile(e.target.files[0],()=>{endOnboarding();applyProfile();autoWeek();show("settimana")}));
-  const bk=el.querySelector("#onbBack");bk&&bk.addEventListener("click",()=>{onb.i--;renderOnb();window.scrollTo(0,0)});
+  const imp=el.querySelector("#onbImport");imp&&imp.addEventListener("change",e=>importBackupFile(e.target.files[0],()=>{endOnboarding();applyProfile();autoWeek();show("oggi")}));
+  const bk=el.querySelector("#onbBack");bk&&bk.addEventListener("click",()=>{onbMove(-1);renderOnb();el.scrollTop=0});
   const cc=el.querySelector("#onbCancel");cc&&cc.addEventListener("click",()=>{endOnboarding();show("profilo")});
-  el.querySelector("#onbNext").addEventListener("click",()=>{if(st.k!=="summary"){onb.i++;renderOnb();window.scrollTo(0,0);return}finishOnboarding()});
+  el.querySelector("#onbNext").addEventListener("click",()=>{if(st.k!=="summary"){onbMove(1);renderOnb();el.scrollTop=0;return}finishOnboarding()});
 }
-function finishOnboarding(){const redo=onb.redo,old=S.profile?clone(S.profile):null;S.profile=onb.P;S.profile.legacy=false;endOnboarding();applyProfile();
+function finishOnboarding(){const redo=onb.redo,old=S.profile?clone(S.profile):null;const D=onb.D,was=!!PB;S.profile=onb.P;S.profile.legacy=false;S.seeded.duoSeen=true;
+  if(D.on)S.partner={...D,confirmed:true,from:D.from||(redo&&S.weekStart?S.weekStart:"2000-01-01")};else if(S.partner)S.partner.on=false;endOnboarding();applyProfile();if(redo&&!was!==!PB)duoDirty=true;
   if(!redo||!S.week){S.week=null;S.weekStart=null;autoWeek();save();show("settimana");toast(S.profile.name?`Ecco la tua prima settimana, ${S.profile.name}`:"Ecco la tua prima settimana");return}
   save();afterProfileChange(old);show("profilo")}
 
@@ -399,26 +410,29 @@ function renderProfile(){const el=document.getElementById("v-profilo");const P=S
      <div class="row"><button class="btn sm" type="button" id="applyWeek">Rifai ${imp.length===1?"quel pasto":`quei ${imp.length} pasti`}</button><button class="btn ghost sm" type="button" id="seeWeek">Guarda la settimana</button></div>
      <p class="small muted">Restano com'erano i pasti col lucchetto (quelli che hai già cucinato) e quelli che vanno ancora bene. Se preferisci, lascia tutto: il nuovo profilo vale comunque dalla prossima settimana.</p></div>`:""}
    ${diagnoseHTML(d)}
-   ${sect("diet","Cosa mangi",secDiet(P),false)}
+   ${sect("duo","Cucina per due",duoSection(),false)}
+   ${sect("diet",PB?"Cosa mangi tu":"Cosa mangi",secDiet(P),false)}
    ${sect("allergies","Allergie e intolleranze",secAllergies(P),false)}
    ${sect("tastes","Gusti",secTastes(P),false)}
    ${sect("nums","Quanto mangi",secNums(P),false)}
    ${sect("kitchen","Utensili",secKitchen(P,true),false)}
    ${sect("skill","Abilità e tempo",secSkill(P),false)}
    ${sect("week","La settimana",secWeek(P),false)}
-   ${sect("name","Nome",`<label class="f">Come ti chiami?<input type="text" id="pName" value="${esc(P.name)}" autocomplete="given-name"></label>`,false)}
+   ${PB?"":sect("name","Nome",`<label class="f">Come ti chiami?<input type="text" id="pName" value="${esc(P.name)}" autocomplete="given-name"></label>`,false)}
+   <div class="panel stack"><h3>Ho ricevuto una settimana</h3><p class="small muted">Se chi vive con te ti ha mandato il link di una settimana, incollalo qui: prende il posto della tua, spunte della spesa comprese.</p><div class="row addlike"><input type="text" id="adoptTxt" placeholder="Incolla il link" aria-label="Link della settimana"><button class="btn ghost sm" type="button" id="adoptBtn">Prendi</button></div></div>
    <div class="panel stack"><h3>Condividi Schiscia</h3><p class="small muted">Manda il link a chi vuoi: aprendolo farà il suo questionario e avrà la sua Schiscia, con le sue ricette e i suoi dati solo sul suo telefono. Il tuo profilo non lo vede nessuno.</p>
      <div class="row"><button class="btn sm" type="button" id="shareApp">Condividi il link</button><button class="btn ghost sm" type="button" id="redoQuiz">Rifai il questionario</button></div>
      <textarea id="shareFallback" hidden aria-label="Link da copiare"></textarea></div>`;
   const open=new Set(JSON.parse(sessionStorage.getItem("schiscia-psec")||"[]"));el.querySelectorAll("details.psec").forEach(dt=>{if(open.has(dt.id))dt.open=true;dt.addEventListener("toggle",()=>{const o=new Set(JSON.parse(sessionStorage.getItem("schiscia-psec")||"[]"));dt.open?o.add(dt.id):o.delete(dt.id);try{sessionStorage.setItem("schiscia-psec",JSON.stringify([...o]))}catch(e){}})});
-  el.querySelectorAll(".psec-b").forEach(sec=>{let old=null;bindProfileControls(sec,P,(g,k,fromNum)=>{const y=window.scrollY;afterProfileChange(old);old=null;renderProfile();window.scrollTo(0,y);toastOnce()});
+  bindDuoSection(el.querySelector("#ps-duo .psec-b"));
+  el.querySelectorAll("details.psec:not(#ps-duo) .psec-b").forEach(sec=>{let old=null;bindProfileControls(sec,P,(g,k,fromNum)=>{const y=window.scrollY;afterProfileChange(old);old=null;renderProfile();window.scrollTo(0,y);toastOnce()});
     sec.addEventListener("click",()=>{old=old||clone(P)},true);sec.addEventListener("change",()=>{old=old||clone(P)},true);sec.addEventListener("focusin",()=>{old=old||clone(P)},true)});
   const nm=el.querySelector("#pName");nm&&nm.addEventListener("change",()=>{P.name=nm.value.trim();save();renderProfile()});
   const aw=el.querySelector("#applyWeek");aw&&aw.addEventListener("click",()=>{const n=imp.length;const g=applyToWeek();lastUnlock=null;toast(g.note||`Settimana aggiornata: ${n} ${n===1?"pasto rifatto":"pasti rifatti"}`);show("settimana")});
   const sw=el.querySelector("#seeWeek");sw&&sw.addEventListener("click",()=>show("settimana"));
   el.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>{backTo="profilo";view="ricette";document.getElementById("v-profilo").hidden=true;document.getElementById("v-ricette").hidden=false;showDetail(b.dataset.open)}));
   el.querySelector("#redoQuiz").addEventListener("click",()=>startOnboarding(true));
-  el.querySelector("#shareApp").addEventListener("click",shareApp)}
+  el.querySelector("#shareApp").addEventListener("click",shareApp);el.querySelector("#adoptBtn").addEventListener("click",()=>adoptShared(el.querySelector("#adoptTxt").value))}
 let toastT=0;function toastOnce(){if(Date.now()-toastT>2500){toastT=Date.now();toast("Profilo aggiornato")}}
 function impactText(imp){
   const bad=imp.filter(x=>x.is.length),off=imp.filter(x=>x.off),emp=imp.filter(x=>x.empty);const parts=[];
@@ -430,10 +444,6 @@ function impactText(imp){
 async function shareApp(){const url=location.origin+location.pathname.replace(/index\.html$/,"");const text="Schiscia: menu della settimana, spesa e piano per il meal prep. Apri il link, rispondi a due minuti di domande e si adatta a te.";
   try{if(navigator.share){await navigator.share({title:"Schiscia",text,url});return}}catch(e){if(e&&e.name==="AbortError")return}
   const fb=document.getElementById("shareFallback");const done=()=>toast("Link copiato");try{await navigator.clipboard.writeText(url);done()}catch(e){fb.hidden=false;fb.value=url;fb.focus();fb.select();toast("Seleziona e copia il link")}}
-function importBackupFile(f,then){if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const d=JSON.parse(rd.result);if(!d.recipes)throw 0;if(!("profile" in d)||!d.profile)d.profile=legacyProfile();S={...defaults(),...d};S.profile=fixProfile(S.profile);if((S.libVersion||0)<LIB_VERSION)mergeLib(S);save();toast("Backup importato");then&&then()}catch(err){toast("Questo file non è un backup di Schiscia")}};rd.readAsText(f)}
-/* Una volta sola, a chi usava già l'app: il profilo esiste ed è fatto come l'app di prima */
-function newsCard(){const P=S.profile;if(!P||!P.legacy||!P.news)return"";
-  return`<div class="infobox stack" id="newsCard"><h4>Novità: Schiscia ora ha un profilo</h4><p class="small">Dieta, porzioni, gusti, utensili e tempo: l'app si adatta a chi la usa, e la puoi condividere con chi vuoi. Il tuo profilo l'ho fatto uguale a come funzionava finora (pescetariana, ${KCAL_TARGET} kcal, ${PROT_MIN}–${PROT_MAX} g di proteine, niente piccante). Dai un'occhiata agli utensili: forno, due fuochi, frullatore e bilancia sì, pentola a pressione e tritatutto no.</p>
-    <div class="row"><button class="btn sm" type="button" id="newsOpen">Apri il profilo</button><button class="btn ghost sm" type="button" id="newsOk">Va bene così</button></div></div>`}
-function bindNews(root){const o=root.querySelector("#newsOpen"),k=root.querySelector("#newsOk");if(!o)return;const close=()=>{S.profile.news=false;save()};o.addEventListener("click",()=>{close();show("profilo")});k.addEventListener("click",()=>{close();root.querySelector("#newsCard").remove()})}
+function importBackupFile(f,then){if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const d=JSON.parse(rd.result);if(!d.recipes)throw 0;if(!("profile" in d)||!d.profile)d.profile=legacyProfile();S={...defaults(),...d};S.profile=fixProfile(S.profile);S.partner=fixPartner(S.partner);if((S.libVersion||0)<LIB_VERSION)mergeLib(S);S.week=fixWeek(S.week);if(S.alt)S.alt.week=fixWeek(S.alt.week);applyProfile();save();toast("Backup importato");then&&then()}catch(err){toast("Questo file non è un backup di Schiscia")}};rd.readAsText(f)}
+const newsCard=()=>"";const bindNews=()=>{};
 document.getElementById("profileBtn").addEventListener("click",()=>show("profilo"));

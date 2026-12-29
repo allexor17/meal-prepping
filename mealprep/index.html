@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <script>if(!/\/$/.test(location.pathname)&&!/\.html$/.test(location.pathname))location.replace(location.pathname+"/"+location.search+location.hash)</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#EDF1EC" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#101816" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#BFD4E6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0D1733" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Schiscia">
@@ -22,54 +22,67 @@
 <body>
 <div class="wrap">
   <header class="top">
-    <div><div class="eyebrow" id="weekLabel">—</div><h1 id="viewTitle">Settimana</h1></div>
-    <div class="row toptools"><button class="btn ghost sm guide-btn" id="guideBtn" type="button">Guida frigo</button><button class="iconbtn" id="profileBtn" type="button" aria-label="Profilo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></button></div>
+    <h1 id="viewTitle">Oggi</h1>
+    <div class="toptools"><button class="btn ghost sm" id="guideBtn" type="button">Guida</button><button class="iconbtn" id="profileBtn" type="button" aria-label="Profilo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></button></div>
   </header>
+  <div id="guestBar" class="guestbar" hidden></div>
+  <div id="weekSwitch" class="wswitch" role="group" aria-label="Quale settimana" hidden></div>
+
+  <!-- OGGI -->
+  <main id="v-oggi" class="stack"></main>
 
   <!-- SETTIMANA -->
-  <main id="v-settimana" class="stack">
+  <main id="v-settimana" class="stack" hidden>
     <div id="newsBox"></div>
-    <div class="okbox small" id="weekIntro"></div>
-    <div class="panel stack" id="variety"></div>
-    <div class="panel costline" id="weekCost"></div>
+    <div id="weekIntro"></div>
+    <nav id="dayStrip" class="daystrip" aria-label="Giorni"></nav>
     <div class="days" id="days"></div>
     <div id="addonsBox"></div>
     <div id="weekChecks" class="stack"></div>
-    <div class="row"><button class="btn" id="regen" type="button">Genera un'altra proposta</button></div>
-    <p class="small muted">La settimana si genera da sola quando apri l'app dopo il venerdì. Puoi cambiare ogni pasto, colazione e spuntino a mano: calorie, proteine, varietà, spesa, costo e piano si aggiornano.</p>
+    <div class="panel stack" id="variety"></div>
+    <div class="panel costline" id="weekCost"></div>
+    <div class="stack ownonly">
+      <div class="row"><button class="btn" id="regen" type="button">Proponi un'altra settimana</button><button class="btn ghost" id="lightWeek" type="button">Settimana leggera</button></div>
+      <p class="small muted">"Leggera" riduce al minimo le preparazioni: per le settimane d'esame o quando la domenica non c'è tempo. I pasti bloccati restano.</p>
+      <div class="row"><button class="btn ghost" id="shareWeek" type="button">Manda la settimana</button><button class="btn ghost" id="icsBtn" type="button">Promemoria nel calendario</button></div>
+      <p class="small muted">Il link contiene menu, spesa e piano, senza i tuoi dati personali: chi lo apre li vede senza installare niente. I promemoria sono la cucina della domenica e le sere in cui spostare qualcosa dal freezer.</p>
+      <textarea id="weekFallback" hidden aria-label="Link da copiare"></textarea>
+    </div>
   </main>
 
   <!-- SPESA -->
   <main id="v-spesa" class="stack" hidden>
     <div class="panel costline" id="shopCost"></div>
-    <p class="muted small">Dalle ricette della settimana, dalle aggiunte proteiche e da quello che hai messo in programma (scorte, dolci). Spunta quello che hai già: sparisce anche dal costo. Tocca un prezzo per correggerlo con quello che vedi alla Coop.</p>
+    <div id="shopTools"></div>
     <div id="shopDiff"></div>
     <div class="panel" id="shop"></div>
-    <div class="panel stack">
-      <h3>Extra non legati a una ricetta</h3>
-      <div id="extras" class="stack"></div>
-      <div class="row"><button class="btn ghost sm" id="addExtra" type="button">+ Aggiungi extra</button></div>
-    </div>
-    <div class="row"><button class="btn" id="copyShop" type="button">Copia la lista</button><button class="btn ghost" id="clearHave" type="button">Azzera spunte</button></div>
+    <div class="row"><button class="btn" id="copyShop" type="button">Manda la lista</button><button class="btn ghost" id="clearHave" type="button">Azzera spunte</button></div>
     <textarea id="copyFallback" hidden aria-label="Lista da copiare"></textarea>
+    <div class="panel stack">
+      <h3>Altro da comprare</h3>
+      <div id="extras" class="stack"></div>
+      <div class="row"><button class="btn ghost sm" id="addExtra" type="button">Aggiungi</button></div>
+    </div>
+    <p class="muted small">Spunta quello che prendi: sparisce anche dal costo. Tocca un prezzo per correggerlo con quello che vedi alla Coop.</p>
   </main>
 
   <!-- PIANO -->
   <main id="v-piano" class="stack" hidden>
-    <p class="muted small" id="planIntro"></p>
+    <div id="planCooks"></div>
     <div id="planSummary"></div>
-    <div class="lanes-key" id="lanesKey"></div>
-    <div class="row"><button class="chip" data-pv="list" type="button">Lista</button><button class="chip" data-pv="grid" type="button">Corsie</button></div>
+    <div class="row"><button class="chip" data-pv="list" type="button">Passo per passo</button><button class="chip" data-pv="grid" type="button">A corsie</button></div>
     <ul class="tl-list" id="tlList"></ul>
     <div class="tl-scroll" id="tlGridWrap" hidden><div class="tl" id="tl"></div></div>
     <div id="parNotes" class="stack"></div>
+    <div id="portionBox" class="stack"></div>
   </main>
 
   <!-- RICETTE -->
   <main id="v-ricette" class="stack" hidden>
     <div id="rList" class="stack">
+      <div class="row"><button class="btn" id="newRecipe" type="button">Nuova ricetta</button><button class="btn ghost" type="button" id="toSnacks">Spuntini e dolci</button></div>
       <div id="favSection" class="stack"></div>
-      <div class="row" style="justify-content:space-between"><h2>Ricettario</h2><button class="btn" id="newRecipe" type="button">+ Nuova ricetta</button></div>
+      <h2>Ricettario</h2>
       <div class="row" id="filters"></div>
       <div class="rgrid" id="rgrid"></div>
       <div class="panel stack">
@@ -77,7 +90,7 @@
         <p class="small muted">Ricette, foto, preferite, scorte e prezzi sono salvati solo su questo telefono. Ogni tanto esporta un backup: se cambi telefono o cancelli i dati di Safari, lo reimporti da qui.</p>
         <div class="row">
           <button class="btn ghost sm" id="exportBtn" type="button">Esporta backup</button>
-          <label class="btn ghost sm" for="importFile" style="display:inline-flex;align-items:center">Importa backup</label>
+          <label class="btn ghost sm" for="importFile" >Importa backup</label>
           <input type="file" id="importFile" accept="application/json,.json" hidden>
           <button class="btn warn sm" id="resetAll" type="button">Ripristina tutto</button>
         </div>
@@ -157,6 +170,13 @@
       <p class="small muted" style="margin:4px 0 8px">Schema illustrativo: pentola piena da 2 litri contro lo stesso dahl in contenitori bassi.</p>
       <div class="chart-scroll"><svg id="coolChart" viewBox="0 0 720 300" role="img" aria-label="Curve di raffreddamento"></svg></div>
     </div>
+    <div class="panel stack" id="guideDuo">
+      <h3>Una cucina, due diete</h3>
+      <p class="small">Il trucco è dividere il pasto in scomparti. Base e contorno sono di tutti e due; il piatto principale può biforcarsi. L'app mette la carne di uno negli stessi pasti in cui l'altra mangia pesce: così si cucinano due proteine in due o tre pasti, e negli altri una sola.</p>
+      <p class="small"><b>Il passaggio che conta è l'ordine.</b> Verdure e cereali prima, carne e pesce crudi per ultimi, ciascuno sul suo tagliere. La cottura uccide i batteri nella carne, ma non quelli che il coltello ha portato sull'insalata, che nessuno cuocerà.</p>
+      <p class="small"><b>Nel forno insieme si può</b>, in teglie diverse e con la carne sul ripiano sotto. In frigo vale la stessa regola: la carne cruda in basso, perché quello che gocciola va verso il basso.</p>
+      <p class="small">Pensaci: se lui passa da cinque pasti di carne a due, quali nutrienti vanno tenuti d'occhio e quali piatti della settimana li portano? Prova con ferro, zinco e vitamina B12, e guarda se la risposta è la stessa per te.</p>
+    </div>
     <h2>Pensaci prima di aprire</h2>
     <div class="stack" id="think"></div>
   </main>
@@ -170,19 +190,26 @@
 
 <div class="onb" id="onb" hidden></div>
 
+<div class="cook" id="cook" role="dialog" aria-modal="true" aria-label="Cucina guidata" hidden></div>
+
 <nav class="tabbar" aria-label="Sezioni">
-  <button type="button" data-v="settimana"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Settimana</button>
-  <button type="button" data-v="spesa"><svg viewBox="0 0 24 24"><path d="M5 7h14l-1.5 12h-11z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>Spesa</button>
-  <button type="button" data-v="piano"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/></svg>Piano</button>
+  <button type="button" data-v="oggi"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="4"/><path d="M12 6v13M12 12.5h9"/></svg>Oggi</button>
+  <button type="button" data-v="settimana"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Settimana</button>
+  <button type="button" data-v="spesa"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1.5 12h-11z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>Spesa</button>
+  <button type="button" data-v="piano"><svg viewBox="0 0 24 24"><path d="M4 10h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 12h4M8 3v3M12 3v3"/></svg>Cucina</button>
   <button type="button" data-v="ricette"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>Ricette</button>
-  <button type="button" data-v="scorte"><svg viewBox="0 0 24 24"><path d="M12 2v20M4 6l16 12M20 6L4 18"/><path d="M9 3l3 2 3-2M9 21l3-2 3 2"/></svg>Casa</button>
-  <button type="button" data-v="spuntini"><svg viewBox="0 0 24 24"><path d="M12 7c-3-3-8-1-8 4 0 5 4 10 8 10s8-5 8-10c0-5-5-7-8-4z"/><path d="M12 7c0-2 1-4 3-5"/></svg>Spuntini</button>
+  <button type="button" data-v="scorte"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M5 10h14M8.5 6v1.5M8.5 13v3"/></svg>Casa</button>
 </nav>
 
 <script src="data.js"></script>
 <script src="prices.js"></script>
 <script src="profile.js"></script>
+<script src="nutri.js"></script>
+<script src="duo.js"></script>
 <script src="app.js"></script>
+<script src="week.js"></script>
+<script src="cucina.js"></script>
+<script src="oggi.js"></script>
 <script src="extras.js"></script>
 </body>
 </html>
