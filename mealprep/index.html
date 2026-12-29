@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <script>if(!/\/$/.test(location.pathname)&&!/\.html$/.test(location.pathname))location.replace(location.pathname+"/"+location.search+location.hash)</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#BFD4E6" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0D1733" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F5F0E4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1C1F18" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Schiscia">
@@ -80,10 +80,10 @@
   <!-- RICETTE -->
   <main id="v-ricette" class="stack" hidden>
     <div id="rList" class="stack">
-      <div class="row"><button class="btn" id="newRecipe" type="button">Nuova ricetta</button><button class="btn ghost" type="button" id="toSnacks">Spuntini e dolci</button></div>
+      <div class="find"><input type="text" id="findRecipe" placeholder="Cerca un piatto o un ingrediente" aria-label="Cerca" autocomplete="off"><button class="btn" id="newRecipe" type="button">Nuova</button></div>
+      <div class="cats" id="filters"></div>
       <div id="favSection" class="stack"></div>
-      <h2>Ricettario</h2>
-      <div class="row" id="filters"></div>
+      <h2 id="listTitle">Tutte le ricette</h2>
       <div class="rgrid" id="rgrid"></div>
       <div class="panel stack">
         <h3>Backup</h3>
@@ -205,6 +205,8 @@
 <script src="prices.js"></script>
 <script src="profile.js"></script>
 <script src="nutri.js"></script>
+<script src="disegni-indice.js"></script>
+<script src="disegni.js"></script>
 <script src="duo.js"></script>
 <script src="app.js"></script>
 <script src="week.js"></script>

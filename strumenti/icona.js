@@ -1,0 +1,5 @@
+/* Icona dell'app: un piatto disegnato su fondo salvia. */
+const X=require('./arte.js'),D=require('./piatti.js'),{chromium}=require('playwright');
+(async()=>{const b=await chromium.launch({executablePath:process.env.CHROME||'/opt/pw-browsers/chromium-1243/chrome-linux64/chrome'});X.seed(41);
+const s=D.svg('icona',{vessel:'bowl',base:'#E3A53A',base2:'#D6922A',pieces:[{t:'cube',c:'#E8792E',n:6,s:.23},{t:'ball',c:'#E0BE80',n:7,s:.09},{t:'leafy',c:'#4F8A3A',n:5,s:.2},{t:'cube',c:'#FBF5E6',n:4,s:.16}]}).replace('<svg ','<svg width="100%" ');
+for(const[f,z,q]of[['icon-180',180,.88],['icon-192',192,.88],['icon-512',512,.88],['icon-512-maskable',512,.72]]){const p=await b.newPage({viewport:{width:z,height:z}});await p.setContent(`<body style="margin:0;width:${z}px;height:${z}px;background:#B3BA97;display:grid;place-items:center"><div style="width:${z*q}px;height:${z*q}px">${s}</div>`);await p.waitForTimeout(300);await p.screenshot({path:__dirname+'/../mealprep/'+f+'.png'});await p.close()}await b.close()})();

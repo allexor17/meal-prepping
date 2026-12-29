@@ -358,8 +358,9 @@ function autoWeek(){
   if(!S.profile||GUEST)return;const today=new Date();orderWeeks();
   if(!S.week||!S.weekStart){newWeekFor(nextMonday(today));return}
   const fri=addDays(S.weekStart,4);fri.setHours(23,59);
-  if(today>fri){const alt=S.alt;S.alt=null;archiveCurrent();const nm=nextMonday(today);
-    if(alt&&alt.weekStart===nm){unpackWeek(alt);S.have=S.have||[];S.addons=S.addons||[];save()}else{newWeekFor(nm);setTimeout(()=>toast("Nuova settimana pronta"),400)}return}
+  if(today>fri){const alt=S.alt;S.alt=null;archiveCurrent();const nm=nextMonday(today),altFri=alt&&addDays(alt.weekStart,4);if(altFri)altFri.setHours(23,59);
+    /* la settimana preparata in anticipo vale anche se si riapre l'app a metà settimana */
+    if(alt&&alt.weekStart<=nm&&today<=altFri){unpackWeek(alt);S.have=S.have||[];S.addons=S.addons||[];save()}else{newWeekFor(nm);setTimeout(()=>toast("Nuova settimana pronta"),400)}return}
   if(S.week.some(d=>!d.sn||!d.sn.col||!d.sn.col.id)){const rnd=mulberry(7);fillSnacks(S.week,weekMonth(),rnd,true);save()}
 }
 
@@ -383,7 +384,7 @@ function show(v){
   document.querySelectorAll("nav.tabbar button").forEach(b=>b.setAttribute("aria-current",b.dataset.v===tab?"page":"false"));
   document.getElementById("viewTitle").textContent=TITLES[v];
   document.getElementById("guideBtn").hidden=v==="guida";document.getElementById("profileBtn").hidden=v==="profilo";
-  if(v==="oggi"&&isNextView())orderWeeks();
+  if(v==="oggi"){oggiD=null;if(isNextView())orderWeeks()}
   renderSwitch();RENDER[v]();window.scrollTo(0,0);
 }
 document.querySelectorAll("nav.tabbar button").forEach(b=>b.addEventListener("click",()=>show(b.dataset.v)));
@@ -492,28 +493,30 @@ function renderExtras(){
 document.getElementById("addExtra").addEventListener("click",()=>{S.extras.push({q:"",n:"",r:"Ortofrutta"});save();renderExtras()});
 document.getElementById("clearHave").addEventListener("click",()=>{S.have=[];save();renderShop()});
 /* ============ RICETTE ============ */
-function picHTML(r,cls="pic"){
-  if(r.photo)return `<img class="${cls}" src="${r.photo}" alt="${esc(r.name)}">`;
-  if(r.draw)return `<canvas class="${cls}" data-draw="${r.id}" role="img" aria-label="Illustrazione: ${esc(r.name)}"></canvas>`;
-  return `<div class="${cls} ph" aria-hidden="true">${esc(((r.name||"?").trim()[0]||"?").toUpperCase())}</div>`}
+const picHTML=(r,cls="pic")=>dishHTML(r,cls);
 function card(r){const m=weekMonth();const season=inSeason(r,m)?"di stagione":"fuori stagione";const w=fits(r)?[]:whyNot(r);const nums=showNums();
   const sub=w.length?`esclusa: ${w[0].t}`:r.role==="dolce"?`${nums?`${r.kcal} kcal/pezzo · `:""}${season}`:r.role==="scorta"?`${stockCount(r.id,"freezer")} in freezer · ${season}`:r.role==="fermento"?`${r.fermDays} giorni · ${season}`:`${nums?`${Math.round(r.protein*pf(r))} g · ${Math.round(r.kcal*pf(r))} kcal · `:""}${season}`;
   return `<button class="rcard${w.length?" off":""}" type="button" data-id="${r.id}">${picHTML(r)}${r.fav?`<span class="favdot" aria-label="Preferita">★</span>`:""}<div class="t">${whoBadge(r)}<b>${esc(r.name)}</b><span>${sub}</span></div></button>`}
-const FILTERS=[["tutte","Tutte"],["preferite","★ Preferite"],["stagione","Di stagione"],["main","Principali"],["due","Per tutti e due"],["soloB","Solo sua"],["base","Cereali"],["side","Contorni"],["mie","Mie"],["escluse","Escluse dal profilo"]];
+const FILTERS=[["main","Principali","pollo_curry"],["due","Per tutti e due","curry_ceci_zucca"],["soloB","Solo sua","pollo_limone"],["side","Contorni","verd_inv"],["base","Cereali","farro"],["stagione","Di stagione","ico:zucca"],["preferite","Preferite","ico:pomodoro"],["mie","Mie","ico:carota"],["escluse","Escluse","ico:cipolla"]];
+let findQ="";
 function bindCards(root,from){root.querySelectorAll(".rcard").forEach(b=>b.addEventListener("click",()=>{backTo=from;if(view!=="ricette"){view="ricette";Object.keys(TITLES).forEach(k=>document.getElementById("v-"+k).hidden=k!=="ricette");document.querySelectorAll("nav.tabbar button").forEach(x=>x.setAttribute("aria-current",x.dataset.v===from?"page":"false"))}showDetail(b.dataset.id)}))}
 function showList(){
   document.getElementById("rList").hidden=false;document.getElementById("rDetail").hidden=true;document.getElementById("rEdit").hidden=true;
   document.getElementById("viewTitle").textContent="Ricette";
   const favs=S.recipes.filter(r=>r.fav&&fits(r));const fs=document.getElementById("favSection");
-  fs.innerHTML=`<h2>★ Preferite</h2>`+(favs.length?`<div class="fav-strip">${favs.map(card).join("")}</div><p class="small muted">Le preferite compaiono più spesso nelle settimane generate.</p>`:`<p class="small muted">Nessuna preferita ancora. Apri una ricetta, un sugo, un fermentato o un dolce e tocca la stella.</p>`);
+  fs.innerHTML=(favs.length?`<h2>Preferite</h2>`:"")+(favs.length?`<div class="fav-strip">${favs.map(card).join("")}</div><p class="small muted">Le preferite compaiono più spesso nelle settimane generate.</p>`:"");
   const f=S.filter||"tutte",m=weekMonth();
   const nEx=S.recipes.filter(r=>["main","base","side"].includes(r.role)&&!fits(r)).length;
-  document.getElementById("filters").innerHTML=FILTERS.filter(([k])=>(k!=="escluse"||nEx)&&(!["due","soloB"].includes(k)||PB)).map(([k,l])=>`<button class="chip" type="button" data-f="${k}" aria-pressed="${k===f}">${k==="soloB"?`Solo ${esc(nameB())}`:l}${k==="escluse"?` (${nEx})`:""}</button>`).join("");
-  document.querySelectorAll("[data-f]").forEach(b=>b.addEventListener("click",()=>{S.filter=b.dataset.f;save();showList()}));
+  const nMie=S.recipes.filter(r=>!LIB.some(l=>l.id===r.id)).length,cats=FILTERS.filter(([k])=>(k!=="escluse"||nEx)&&(k!=="mie"||nMie)&&(k!=="preferite"||favs.length)&&(!["due","soloB"].includes(k)||PB)&&(k!=="main"||!PB));
+  document.getElementById("filters").innerHTML=cats.map(([k,l,p])=>`<button class="cat" type="button" data-f="${k}" aria-pressed="${k===f}"><span>${k==="soloB"?`Solo ${esc(nameB())}`:l}</span>${p.startsWith("ico:")?ico(p.slice(4)):`<img src="img/p/${p}.webp?v=${ART_V}" alt="" loading="lazy">`}</button>`).join("")+`<button class="cat" type="button" id="toSnacks"><span>Spuntini e dolci</span><img src="img/p/d_biscotti_zucca.webp?v=${ART_V}" alt="" loading="lazy"></button>`;
+  document.querySelectorAll("[data-f]").forEach(b=>b.addEventListener("click",()=>{S.filter=S.filter===b.dataset.f?"tutte":b.dataset.f;save();showList()}));document.getElementById("toSnacks").addEventListener("click",()=>show("spuntini"));
   const libIds=new Set(LIB.map(l=>l.id));const meal=r=>["main","base","side"].includes(r.role);
   const list=S.recipes.filter(r=>f==="escluse"?meal(r)&&!fits(r):f==="mie"?!libIds.has(r.id):f==="due"?r.role==="main"&&whoFor(r)==="ab":f==="soloB"?r.role==="main"&&whoFor(r)==="b":fits(r)&&(f==="tutte"?meal(r):f==="preferite"?r.fav:f==="stagione"?meal(r)&&inSeason(r,m):r.role===f));
-  const g=document.getElementById("rgrid");g.innerHTML=list.map(card).join("")||`<p class="muted">Nessuna ricetta in questo filtro.</p>`;
-  bindCards(fs,"ricette");bindCards(g,"ricette");drawCanvases();
+  const g=document.getElementById("rgrid"),h2=document.getElementById("listTitle"),inp=document.getElementById("findRecipe");
+  if(f==="tutte"||f==="stagione"){const o={main:0,side:1,base:2};list.sort((x,y)=>o[x.role]-o[y.role]||inSeason(y,m)-inSeason(x,m))}
+  const paint=()=>{const q=norm(findQ).trim(),res=q?S.recipes.filter(r=>["main","base","side","scorta","dolce","fermento"].includes(r.role)&&q.split(/\s+/).every(w=>norm(r.name+" "+ingOf(r).map(i=>i.n).join(" ")).includes(w))):list;h2.textContent=q?`${res.length} ${res.length===1?"ricetta":"ricette"} con "${findQ.trim()}"`:f==="tutte"?"Tutte le ricette":f==="soloB"?`Solo ${nameB()}`:(FILTERS.find(x=>x[0]===f)||["","Ricette"])[1];
+    ["filters","favSection"].forEach(k=>document.getElementById(k).hidden=!!q);g.innerHTML=res.map(card).join("")||`<p class="muted">${q?"Niente con questo nome o ingrediente.":"Nessuna ricetta in questo filtro."}</p>`;bindCards(g,"ricette")};
+  inp.value=findQ;inp.oninput=()=>{findQ=inp.value;paint()};paint();bindCards(fs,"ricette");
 }
 function goBack(){if(backTo==="ricette")showList();else show(backTo)}
 function showDetail(id){
@@ -523,7 +526,7 @@ function showDetail(id){
   const onlyB=!!PB&&!allowed(r)&&canB(r),et=effTimes(r),f=onlyB?pfW(r,"b"):pf(r),w=fits(r)?[]:whyNot(r),P=S.profile;
   const eq=et.equip==="air"?`friggitrice ad aria ${(r.temp||200)-20} °C`:r.equip==="forno"?`forno ${r.temp} °C`:r.equip==="fuochi"?"fornello":"senza cottura";const m=weekMonth();
   let meta=`<span>${r.portions} ${r.role==="dolce"?"pezzi":"porzioni"}</span><span>prep ${et.prep} min</span>${et.cook?`<span>cottura ${et.cook} min · ${eq}</span>`:""}`;
-  if(showNums())meta=`<span><b>${Math.round((r.kcal||0)*f)||"?"} kcal</b> e <b>${Math.round((r.protein||0)*f)} g</b> proteine${CARB_MAX?` e <b>${Math.round(carbOf(r)*f)} g</b> carboidrati`:""} ${r.role==="dolce"?"a pezzo":"a porzione"}</span>`+meta;
+  if(showNums()&&CARB_MAX)meta=`<span><b>${Math.round(carbOf(r)*f)} g</b> carboidrati</span>`+meta;
   meta+=`<span>${["facile","media","impegnativa"][(r.diff||1)-1]}</span>`;
   if(["main","base","side"].includes(r.role))meta+=`<span>${r.id==="pane"?"dispensa":"frigo"} ${r.fridgeDays} gg</span><span>${r.freezer?"si congela":"non congelare"}</span>`;
   if(r.role==="base"&&r.family)meta+=`<span>famiglia: ${FAMILY_LABEL[r.family]||r.family}</span>`;
@@ -539,8 +542,9 @@ function showDetail(id){
     action=`<div class="panel stack"><div class="row"><button class="btn sm" type="button" id="wantWeek" ${inW||w.length?"disabled":""}>${inW?"✓ È nella settimana":"Voglio farla questa settimana"}</button>${wish?`<button class="btn ghost sm" type="button" id="unwish">Non tenerla fissa</button>`:""}</div>
       <p class="small muted">${isNextView()?"Vale per la settimana prossima, quella che stai guardando. ":""}${inW?(wish?"Resta nella settimana anche se rigeneri.":"Questa settimana c'è già."):"Prende il posto del principale più simile; il resto della settimana non cambia. Resta anche se rigeneri."}</p></div>`}
   el.innerHTML=`<div class="row"><button class="btn ghost sm" type="button" id="back">← Indietro</button><span style="flex:1"></span><button class="star" type="button" id="fav" aria-pressed="${!!r.fav}" aria-label="Preferita">${r.fav?"★":"☆"}</button><button class="btn sm" type="button" id="edit">Modifica</button></div>
-    ${picHTML(r,"hero")}
-    <div class="eyebrow">${ROLE[r.role]||""}</div><h2>${esc(r.name)}</h2>${whoLine(r)}
+    <div class="stage${r.photo?" ph0":""}">${picHTML(r,"hero")}</div>
+    <h2 class="rname">${esc(r.name)}</h2>
+    ${showNums()&&r.kcal?`<p class="lead rnum">${Math.round(r.kcal*f)} kcal, ${Math.round((r.protein||0)*f)} g di proteine${r.portions?"":""}</p>`:""}${whoLine(r)}
     <div class="meta">${meta}</div>
     <div class="season"><span class="pill ${inSeason(r,m)?"in":""}">stagione: ${monthsLabel(r.months)}</span>${r.oily?`<span class="pill in">pesce azzurro · omega-3</span>`:""}${r.role==="dolce"?`<span class="pill in">zuccheri aggiunti: ${r.sugar||0} g</span>`:""}${r.spicy?`<span class="pill dairy">piccante</span>`:""}${r.cold?`<span class="pill">buona anche fredda</span>`:r.soup?`<span class="pill">da termos</span>`:""}${f!==1?`<span class="pill in">porzioni ×${String(f).replace(".",",")} ${onlyB?per("b"):"per te"}</span>`:""}</div>
     ${w.length?`<div class="warnbox small"><b>Non te la propongo:</b> ${esc(w.map(x=>x.t).join("; "))}.</div>`:""}
@@ -551,9 +555,9 @@ function showDetail(id){
     ${action}
     ${r.seasonal?`<div class="infobox small"><b>Si adatta alla stagione.</b> Questa settimana: ${esc(seasonalPick(r).map(v=>v.n).join(", "))}. A ${MONTHS_LONG[m-1]} può usare: ${esc(SEASONAL_VEG.filter(v=>v.months.includes(m)&&v[r.seasonal]).map(v=>v.n).join(", "))}. Cambia ogni settimana.</div>`:""}
     ${(()=>{const off=seasonIssues(ingOf(r),[m]);return off.length?`<div class="warnbox small">A ${MONTHS_LONG[m-1]} non sono di stagione: ${off.map(x=>`<b>${esc(x.n)}</b> (${monthsLabel(x.s)})`).join(", ")}.</div>`:""})()}
-    <div class="panel"><h4 style="margin-bottom:6px">Ingredienti${r.seasonal?" di questa settimana":""}${f!==1?` <span class="small muted">(già adattati alle tue porzioni)</span>`:""}</h4><ul class="ing">${ingOf(r).map(i=>{const q=niceScale(i.q,f),hm=houseMeasure(q,i.n);return`<li><span class="q">${esc(q)}</span><span>${esc(i.n)}${hm?` <span class="hm">${esc(hm)}</span>`:""}</span></li>`}).join("")}</ul>
+    <div class="stack"><h3>Ingredienti${r.seasonal?" di questa settimana":""}</h3><p class="small muted">Per ${r.portions} ${r.role==="dolce"?"pezzi":"porzioni"}${f!==1?", già adattate alle tue quantità":""}.</p><ul class="tiles">${ingOf(r).map(i=>{const q=niceScale(i.q,f),hm=houseMeasure(q,i.n);return`<li>${ico(i.n)}<b>${esc(i.n)}</b><span>${esc(q)}</span>${hm?`<small>${esc(hm)}</small>`:""}</li>`}).join("")}</ul>
       ${r.role==="base"&&P&&(f!==1||!hasTool(P)("bilancia"))?`<p class="small muted" style="margin-top:6px">La tua porzione: ${Math.round(55*f)} g a crudo${!hasTool(P)("bilancia")?`, ${houseMeasure(Math.round(55*f)+" g",r.ing[0]?r.ing[0].n:"")||"circa un pugno"}`:""}.</p>`:""}</div>
-    ${twinNote(r)}<div class="panel"><h4 style="margin-bottom:6px">Procedimento</h4><ol class="steps">${r.steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol></div>
+    ${twinNote(r)}<div class="panel"><h3 style="margin-bottom:8px">Procedimento</h3><ol class="steps">${r.steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol></div>
     ${et.notes.length?`<div class="note par"><h4>Con i tuoi utensili</h4>${esc(et.notes.join(" "))}</div>`:""}
     <div class="notes">${r.cons?`<div class="note cons"><h4>Conservazione</h4>${esc(r.cons)}</div>`:""}${r.par?`<div class="note par"><h4>In parallelo</h4>${esc(r.par)}</div>`:""}${r.think?`<div class="note think"><h4>Pensaci</h4>${esc(r.think)}</div>`:""}</div>
     ${r.photo?"":`<p class="small muted">Tocca Modifica per aggiungere una tua foto.</p>`}`;
@@ -662,7 +666,6 @@ function renderIngRows(){const el=document.getElementById("e-ing");
 function readIng(){document.querySelectorAll("#e-ing .ingrow").forEach(row=>{const i=draft.ing[+row.dataset.k];const[q,n]=row.querySelectorAll("input");i.q=q.value.trim();i.n=n.value.trim();i.r=row.querySelector("select").value})}
 function renderPhotoPrev(){const el=document.getElementById("e-photo-prev");if(!el)return;el.innerHTML=draft.photo?`<img src="${draft.photo}" alt="Anteprima" style="border-radius:10px;max-height:220px;object-fit:cover;width:100%">`:`<p class="small muted">Nessuna foto: verrà mostrata ${draft.draw?"l'illustrazione":"l'iniziale del nome"}.</p>`}
 function shrink(file){return new Promise((res,rej)=>{const url=URL.createObjectURL(file);const img=new Image();img.onload=()=>{const Mx=720,sc=Math.min(1,Mx/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL("image/jpeg",.72))};img.onerror=rej;img.src=url})}
-document.getElementById("toSnacks").addEventListener("click",()=>show("spuntini"));
 document.getElementById("newRecipe").addEventListener("click",()=>{backTo="ricette";showEdit(null,"main")});
 
 /* ============ SCORTE E FERMENTATI ============ */
@@ -744,7 +747,7 @@ function renderCasa(){
   const groups={breve:[],medio:[],lungo:[]};inv.forEach(it=>groups[effPriority(it)].push(it));
   const usedN=inv.filter(weekUsesInv).length;
   const row=it=>{const d=it.exp?daysUntil(it.exp):null;const basi=isBasi(it),rs=basi?[]:recipesUsing(it),sns=snacksUsing(it);const m=weekMonth();const inW=weekUsesInv(it);
-    return `<div class="invrow"><div class="stack" style="gap:4px"><div><b>${esc(it.name)}</b>${it.qty?` <span class="muted small">· ${esc(it.qty)}</span>`:""}</div>
+    return `<div class="invrow">${ico(it.name)}<div class="stack" style="gap:4px"><div><b>${esc(it.name)}</b>${it.qty?` <span class="muted small">· ${esc(it.qty)}</span>`:""}</div>
       <div class="sub">${it.where}${it.exp?` · <span class="${d<0?"late":d<=3?"soon":""}">${d<0?"scaduto il":"scade il"} ${fmtDate(new Date(it.exp+"T12:00:00"))}${d>=0&&d<=7?` (tra ${d} ${d===1?"giorno":"giorni"})`:""}</span>`:""} · ${it.priority==="auto"?(it.exp?"priorità dalla scadenza":"nessuna scadenza: medio termine"):PR_LABEL[it.priority]||""}${inW?` · <span class="badge">nella settimana</span>`:""}</div>
       ${rs.length?`<div class="row" style="gap:6px">${rs.slice(0,4).map(r=>`<button class="chip sm${inSeason(r,m)?"":" off"}" type="button" data-rid="${r.id}">${esc(r.name)}${inSeason(r,m)?"":" · fuori stagione"}</button>`).join("")}</div>`:basi?`<div class="small muted">È tra le basi (olio, sale, spezie): lo do sempre per presente e non entra nella spesa stimata.</div>`:sns.length?"":`<div class="small muted">Nessuna ricetta lo usa ancora. <button class="linkbtn" type="button" data-newrec="${it.id}">Crea una ricetta con questo</button></div>`}
       ${sns.length?`<div class="small muted">In colazioni e spuntini: ${esc(sns.slice(0,3).map(x=>x.name.toLowerCase()).join(" · "))}</div>`:""}</div>
@@ -786,10 +789,10 @@ function renderSpuntini(){
   document.getElementById("sp-frutta").hidden=spSeg!=="frutta";document.getElementById("sp-dolci").hidden=spSeg!=="dolci";
   if(spSeg==="dolci")return renderDolci();
   const m=weekMonth();const fr=FRUITS.filter(f=>f.months.includes(m)&&itemOk(f,undefined,"frutta"));const nums=showNums();
-  const combo=s=>`<div class="combo"><b>${esc(s.name)}</b><span class="nut">${nums?`${s.kcal}${s.fruit?"+frutta":""} kcal · ${s.protein} g`:""}${s.ferm?`${nums?" · ":""}<span class="badge">fermentato</span>`:""}</span><div class="why">${esc(s.why)}${s.needs?` Serve ${esc((R(s.needs)||{}).name||"").toLowerCase()} fatta in casa.`:""}</div></div>`;
+  const combo=s=>`<div class="combo">${snackHTML({id:s.id},"thumb")}<b>${esc(s.name)}</b><span class="nut">${nums?`${s.kcal}${s.fruit?"+frutta":""} kcal · ${s.protein} g`:""}${s.ferm?`${nums?" · ":""}<span class="badge">fermentato</span>`:""}</span><div class="why">${esc(s.why)}${s.needs?` Serve ${esc((R(s.needs)||{}).name||"").toLowerCase()} fatta in casa.`:""}</div></div>`;
   document.getElementById("sp-frutta").innerHTML=`
    <div class="panel stack"><h3>Frutta di stagione a ${MONTHS_LONG[m-1]}</h3>
-    <div class="fruitgrid">${fr.map(f=>`<div class="fruit"><b>${esc(f.label)}</b><span>${nums?`${f.kcal} kcal · `:""}${esc(f.pair)}</span></div>`).join("")}</div>
+    <div class="fruitgrid">${fr.map(f=>`<div class="fruit">${ico(f.n)}<b>${esc(f.label)}</b><span>${nums?`${f.kcal} kcal · `:""}${esc(f.pair)}</span></div>`).join("")}</div>
     <p class="small muted">Nella settimana l'app fa ruotare questi frutti tra colazioni e spuntini: ogni frutto diverso è una pianta in più nel conto dei 30.</p></div>
    <div class="panel stack"><h3>Come abbinare la frutta</h3>
     <p class="small muted"><b>Frutta intera, non succo.</b> La fibra della frutta intera rallenta l'arrivo degli zuccheri nel sangue; nel succo la fibra non c'è più e gli zuccheri diventano "liberi", come quelli aggiunti.</p>

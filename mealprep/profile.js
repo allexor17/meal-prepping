@@ -365,7 +365,7 @@ function endOnboarding(){document.body.classList.remove("onb-open");document.get
 function renderOnb(){const el=document.getElementById("onb");const st=onbStep(),P=onb.P;const total=ONB_STEPS.length-1;
   const prog=`<div class="onb-prog" aria-hidden="true"><i style="width:${Math.round(onb.i/total*100)}%"></i></div>`;
   let body="";
-  if(st.k==="welcome")body=`<div class="onb-hero"><img src="icon-192.png" alt="" width="72" height="72"><h1>Schiscia</h1><p class="lead">Il menu della settimana, la spesa e il piano per cucinare tutto in un pomeriggio.</p></div>
+  if(st.k==="welcome")body=`<div class="onb-hero"><div class="bunch">${["zucca","salmone","avocado","spinaci","uova","olio","noci","limone"].map(k=>ico(k)).join("")}</div><h1><i>Schiscia</i></h1><p class="lead">Il menu della settimana, la spesa e il piano per cucinare tutto in un pomeriggio.</p></div>
     <div class="panel stack"><p>Prima qualche domanda, due minuti: servono a scegliere le ricette giuste per te, con le porzioni giuste e gli utensili che hai. Puoi cambiare tutto quando vuoi dal profilo, in alto a destra.</p>
     <label class="f">Come ti chiami? (facoltativo)<input type="text" id="onbName" value="${esc(P.name)}" autocomplete="given-name"></label></div>
     <p class="small muted">Hai già usato Schiscia su un altro telefono? <label class="linkbtn" for="onbImport">Importa un backup</label><input type="file" id="onbImport" accept="application/json,.json" hidden></p>`;

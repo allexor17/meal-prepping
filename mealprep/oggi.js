@@ -25,31 +25,60 @@ function meatTrend(){const hs=S.history.filter(h=>h.meat).slice(0,7).reverse().m
    <p class="small muted">Pasti con carne per settimana, la parte scura è carne rossa. Il vostro limite è ${p.meat}, di cui ${p.red} ${p.red===1?"rossa":"rosse"}. Per confronto, le linee guida italiane (CREA) suggeriscono 1 porzione di carne rossa a settimana e da 1 a 3 di bianca, da 100 g.</p></section>`}
 function duoNews(){if(GUEST||!S.profile)return"";if(!PB)return S.seeded.duoSeen?"":`<section class="panel stack news"><h3>Schiscia ora cucina anche per due</h3><p>Base e contorno in comune, e quando serve due piatti diversi nello stesso pasto: per esempio pesce per te e carne per chi vive con te.</p><div class="row"><button class="btn" type="button" data-duo="on">Attiva per due</button><button class="btn ghost" type="button" data-duo="no">Cucino solo per me</button></div></section>`;
   if(S.partner.confirmed)return"";const p=S.partner,ws=p.from&&p.from>iso(new Date())?p.from:null;
-  return`<section class="panel stack news"><h3>${ws?`Da lunedì ${fmtDate(addDays(ws,0))} si cucina in due`:"Ora si cucina in due"}</h3><p>${ws&&!duoOn()?"Questa settimana resta com'era. ":""}${ws?"Ho preparato la prima settimana: base e contorno":"Base e contorno"} in comune, il pesce solo per te, la carne solo per ${esc(nameB())}, al massimo ${p.meat} volte.</p>
-    <p class="small muted">Di ${esc(nameB())} ho solo stimato quanto mangia (${TB.kcal} kcal al giorno). Dimmi chi è e le porzioni diventano le sue.</p>
-    <div class="row"><button class="btn" type="button" data-duo="set">Completa il suo profilo</button>${S.alt||duoOn()?`<button class="btn ghost" type="button" data-duo="see">Guarda la settimana</button>`:""}</div></section>`}
+  return`<section class="panel stack news"><h3>${ws?`Da lunedì ${fmtDate(addDays(ws,0))} si cucina in due`:"Ora si cucina in due"}</h3><p class="small">Di ${esc(nameB())} ho solo stimato quanto mangia (${TB.kcal} kcal al giorno): dimmi chi è e le porzioni diventano le sue.</p>
+    <div class="row"><button class="btn sm" type="button" data-duo="set">Completa il profilo</button>${S.alt||duoOn()?`<button class="btn ghost sm" type="button" data-duo="see">La settimana</button>`:""}</div></section>`}
 function bindDuoNews(root){root.querySelectorAll("[data-duo]").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.duo;if(k==="no"){S.seeded.duoSeen=true;save();renderOggi()}if(k==="on"){S.seeded.duoSeen=true;startDuo(iso(addDays(S.weekStart,iso(new Date())>=S.weekStart?7:0)),{name:""});openDuo()}if(k==="set")openDuo();if(k==="see"){if(!duoOn()&&S.alt)swapWeek();show("settimana")}}))}
 function openDuo(){try{const o=new Set(JSON.parse(sessionStorage.getItem("schiscia-psec")||"[]"));o.add("ps-duo");sessionStorage.setItem("schiscia-psec",JSON.stringify([...o]))}catch(e){}show("profilo");const d=document.getElementById("ps-duo");if(d){d.open=true;d.scrollIntoView()}}
-function renderOggi(){const el=document.getElementById("v-oggi"),now=new Date();document.getElementById("viewTitle").textContent=now.toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"}).replace(/^./,c=>c.toUpperCase());
-  const h=now.getHours(),pd=period(now),P=S.profile;let body="";
-  withToday(()=>{const i=todayIdx();
-    if(i>=0){const d=S.week[i],pl=planned(),mv=computeMoves(),order=h<15?["p","c"]:["c","p"];
-      const past=m=>m==="p"?h>=13:h>=20;const lab=m=>m==="p"?(h<15?"A pranzo":"A pranzo c'era"):(h>=22?"A cena c'era":"Stasera a cena");
-      const nx=S.week[i+1],tm=nx&&pl.p&&eaters(nx.p,i+1,"p").length?eaters(nx.p,i+1,"p").map(w=>{const r=mainOf(nx.p,w);return r?`${duoOn()?tag(w)+" ":""}${esc(r.name)}`:""}).filter(Boolean):[];
-      body+=order.filter(m=>pl[m]).map((m,k)=>`<section class="todaymeal"><h2>${lab(m)}</h2>${tin(d,i,m,{big:k===0})}${past(m)&&slotFilled(d[m])&&!GUEST?rateRow(i,m):""}</section>`).join("");
-      const todo=[];if(mv[i+1])todo.push(`Sposta dal freezer al frigo: <b>${esc([...mv[i+1]].join(", "))}</b>.`);if(tm.length&&i<4)todo.push(`Per domani a pranzo, nella schiscia: ${[...new Set(tm)].join(", ")}.`);if(i===4)todo.push("È l'ultimo giorno della settimana: controlla cosa avanza e mettilo nelle scorte.");
-      if(todo.length)body+=`<section class="panel stack"><h3>Prima di andare a letto</h3><ul class="todo">${todo.map(x=>`<li>${x}</li>`).join("")}</ul></section>`;
-      if(pl.col)body+=`<section class="stack"><h3>Il resto della giornata</h3>${slim(d,i,"col")}${slim(d,i,"spu")}${dayNums(d,i)}${renderSuppRow(d,i)}</section>`}
-    else{const{recs,plan}=thePlan(),have=new Set(S.have),left=shopItems().filter(x=>!invFind(x.n)&&!have.has(x.k)&&x.r!=="Basi").length;
-      body+=`<section class="panel stack"><h3>Si prepara la settimana ${shortWeek(S.weekStart)}</h3><p>${left?`Mancano <b>${left} cose</b> da comprare.`:"La spesa è fatta."} ${plan?`In cucina servono <b>${fmtDur(plan.end)}</b> per ${recs.length} preparazioni.`:""}</p><div class="row"><button class="btn" type="button" data-go2="${left?"spesa":"piano"}">${left?"Apri la spesa":"Vai in cucina"}</button><button class="btn ghost" type="button" data-go2="settimana">Vedi la settimana</button></div></section>`}});
+/* pasti spuntati: per giorno e per persona, si tengono le ultime tre settimane */
+let oggiW="a",oggiD=null;
+const ateKey=(i,t)=>iso(addDays(S.weekStart,i))+t;
+const ate=(i,t,w)=>!!((S.eaten||{})[ateKey(i,t)]||{})[w];
+function toggleAte(i,t,w){S.eaten=S.eaten||{};const k=ateKey(i,t),o=S.eaten[k]=S.eaten[k]||{};if(o[w])delete o[w];else o[w]=1;if(!Object.keys(o).length)delete S.eaten[k];const lim=iso(addDays(iso(new Date()),-21));Object.keys(S.eaten).forEach(x=>{if(x.slice(0,10)<lim)delete S.eaten[x]});save()}
+const ZN={k:0,p:0,c:0,f:0,g:0};const sumN=l=>l.reduce((a,n)=>({k:a.k+n.k,p:a.p+n.p,c:a.c+n.c,f:a.f+n.f,g:a.g+n.g}),ZN);
+function slotFull(d,i,t,w){if(t==="col"||t==="spu"){return fullNut(snackNut(d.sn[t],w),snackFib(d.sn[t],w))}return eats(d[t],i,t,w)?fullNut(slotNut(d[t],w),slotFib(d[t],w)):ZN}
+function ring(v,max,l){const r=26,L=2*Math.PI*r,q=max?Math.min(1,v/max):0;return`<div class="ring"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${r}" class="r0"/>${q?`<circle cx="32" cy="32" r="${r}" class="r1" stroke-dasharray="${(q*L).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 32 32)"/>`:""}</svg><span class="rv"><b>${v}</b><i>${max}</i></span><span class="rl">${l}</span></div>`}
+const SWAP=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c1.8 0 3-1.3 4-3M13.5 9.5C14.5 8.2 15.7 7 17.500 7H21M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>`;
+function mealRow(d,i,t,w,o){const main=t==="p"||t==="c",x=main?mealInfo(d,i,t):null,lab={col:"Colazione",p:"Pranzo",spu:"Spuntino",c:"Cena"}[t];
+  if(main&&!eats(d[t],i,t,w))return"";const r=main?mainOf(d[t],w):null,sn=main?null:SN(d.sn[t].id),fr=sn&&sn.fruit&&d.sn[t].f&&FRT(d.sn[t].f);
+  const n=slotFull(d,i,t,w),on=ate(i,t,w),nm=main?(r?nameOf(r):"Tocca per scegliere"):(sn?sn.name.replace(/ e frutta$/,"").replace(/^Frutta e (.)/,(m,c)=>c.toUpperCase()):"Tocca per scegliere");
+  const sub=main?[...x.extra,...x.plus.filter(p=>!p.w||p.w===w).map(p=>p.t)].join(", "):fr?`con ${fr.label}`:"";
+  const oth=main&&x.fork?(w==="a"?x.b:x.a):null;const free=o.edit&&!(main&&d[t].lock)&&!on;
+  return`<li class="mrow${on?" done":""}">${o.edit?`<button class="swapb" type="button" data-sw="${t}" ${free?"":"disabled"} aria-label="Cambia ${lab.toLowerCase()}">${SWAP}</button>`:""}
+    <button class="mcard" type="button" data-d="${i}" data-t="${t}">${main?(r?thumb(r):`<span class="thumb mix n0"></span>`):snackHTML(d.sn[t])}<span class="mtx"><span class="mc-l">${lab}</span><b>${esc(nm)}</b>${sub?`<small>${esc(sub)}</small>`:""}${showNumsFor(w)&&n.k?`<span class="mac"><b>${n.k}</b> kcal <b>${n.p}</b> P <b>${n.c}</b> C <b>${n.g}</b> G</span>`:""}${oth?`<small class="oth">${tag(w==="a"?"b":"a")} ${esc(nameOf(oth))}</small>`:""}${main&&x.tags?`<span class="mc-t">${x.tags}</span>`:""}</span></button>
+    ${o.tick?`<label class="tick"><input type="checkbox" data-ate="${t}" ${on?"checked":""}><span class="sr">${lab}: mangiato</span></label>`:""}</li>`}
+const showNumsFor=w=>!!numsOf(w);
+/* cambia al volo: per i pasti la prima alternativa sensata, per colazione e spuntino il prossimo della lista */
+function quickSwap(i,t,w){const d=S.week[i];if(t==="col"||t==="spu"){const l=SNACKS.filter(s=>s.type===(t==="col"?"colazione":"spuntino")&&itemOk(s)&&(!s.needs||stockCount(s.needs))),x=d.sn[t],k=l.findIndex(s=>s.id===x.id),n=l[(k+1)%l.length];if(!n||n.id===x.id)return null;x.id=n.id;if(n.fruit&&!x.f){const f=FRUITS.find(f=>f.months.includes(weekMonth())&&itemOk(f));x.f=f?f.id:null}save();return n.name}
+  const s=d[t],e=eaters(s,i,t),two=e.length===2,fork=two&&!!s.q&&s.q!==s.m,who=!duoOn()?"a":fork?w:two?"ab":e[0];const l=alternatives(i,t,who);if(!l.length)return null;const seen=quickSwap.seen=quickSwap.seen||{},k=S.weekStart+i+t+who,cur=mainOf(s,who==="b"?"b":"a");const u=seen[k]=seen[k]||new Set();u.add(cur.id);let p=l.find(z=>!u.has(z.r.id));if(!p){seen[k]=new Set([cur.id]);p=l[0]}
+  if(who==="b"&&two)s.q=p.r.id===s.m?null:p.r.id;else{s.m=p.r.id;if(s.q===p.r.id)s.q=null}if(!e.some(z=>{const r=mainOf(s,z);return r&&!r.withBase}))s.b=null;save();return p.r.name}
+function dayPanel(i,past){const d=S.week[i],pl=planned(),duo=duoOn(),w=duo?oggiW:"a",ord=["col","p","spu","c"].filter(t=>pl[t]),today=iso(addDays(S.weekStart,i))===iso(new Date()),tick=!GUEST&&iso(addDays(S.weekStart,i))<=iso(new Date());
+  const rows=ord.filter(t=>!(w==="b"&&(t==="col"||t==="spu")&&!PB.snacks)),all=sumN(rows.map(t=>slotFull(d,i,t,w))),eat=sumN(rows.filter(t=>ate(i,t,w)).map(t=>slotFull(d,i,t,w)));
+  return`${duo?`<div class="wswitch two2" role="group" aria-label="Di chi">${["a","b"].map(x=>`<button type="button" data-ow="${x}" aria-pressed="${w===x}"><i class="pdot ${x}"></i>${esc(nameOfW(x))}</button>`).join("")}</div>`:""}
+   ${numsOf(w)&&all.k?`<section class="goal"><div class="row between"><span>${tick?"Mangiate":"Previste"}</span><span class="num">${tick?`<b>${eat.k}</b> di ${all.k} kcal`:`<b>${all.k}</b> kcal`}</span></div><div class="gbar"><i style="width:${tick?Math.min(100,eat.k/all.k*100):100}%"></i></div>
+     <div class="rings">${[["p","Proteine"],["c","Carboidrati"],["g","Grassi"],["f","Fibre"]].map(([k,l])=>ring(tick?eat[k]:all[k],all[k],l)).join("")}</div></section>`:""}
+   <ul class="mlist">${rows.map(t=>mealRow(d,i,t,w,{edit:!GUEST,tick})).join("")}</ul>
+   ${tick?["p","c"].filter(m=>pl[m]&&slotFilled(d[m])&&eaters(d[m],i,m).some(z=>ate(i,m,z))).map(m=>rateRow(i,m)).join(""):""}${renderSuppRow(d,i)}`}
+function renderOggi(){const el=document.getElementById("v-oggi"),now=new Date();const wd=now.toLocaleDateString("it-IT",{weekday:"long"}).replace(/^./,c=>c.toUpperCase());document.getElementById("viewTitle").innerHTML=`${wd} <span>${now.toLocaleDateString("it-IT",{day:"numeric",month:"short"})}</span>`;
+  const pd=period(now);let body="";
+  withToday(()=>{const ti=todayIdx(),i=oggiD===null?(ti<0?0:ti):oggiD;
+    if(ti<0){const{recs,plan}=thePlan(),have=new Set(S.have),left=shopItems().filter(x=>!invFind(x.n)&&!have.has(x.k)&&x.r!=="Basi").length;
+      body+=`<section class="panel stack"><h3>Si prepara la settimana ${shortWeek(S.weekStart)}</h3><p>${left?`Mancano <b>${left} cose</b> da comprare.`:"La spesa è fatta."} ${plan?`In cucina servono <b>${fmtDur(plan.end)}</b> per ${recs.length} preparazioni.`:""}</p><div class="row"><button class="btn" type="button" data-go2="${left?"spesa":"piano"}">${left?"Apri la spesa":"Vai in cucina"}</button><button class="btn ghost" type="button" data-go2="settimana">Vedi la settimana</button></div></section>`}
+    body+=`<nav class="daystrip still" aria-label="Giorni">${MM.map((n,k)=>`<button type="button" data-od="${k}" aria-pressed="${k===i}" class="${k===ti?"now":""}"><small>${n}</small><b>${addDays(S.weekStart,k).getDate()}</b></button>`).join("")}</nav>`+dayPanel(i);
+    if(i===ti){const mv=computeMoves(),pl=planned(),nx=S.week[i+1],tm=nx&&pl.p?eaters(nx.p,i+1,"p").map(w=>{const r=mainOf(nx.p,w);return r?`${duoOn()?tag(w)+" ":""}${esc(r.name)}`:""}).filter(Boolean):[];
+      const todo=[];if(mv[i+1])todo.push(`Sposta dal freezer al frigo: <b>${esc([...mv[i+1]].join(", "))}</b>.`);if(tm.length)todo.push(`Per domani a pranzo, nella schiscia: ${[...new Set(tm)].join(", ")}.`);if(i===4)todo.push("È l'ultimo giorno della settimana: controlla cosa avanza e mettilo nelle scorte.");
+      if(todo.length)body+=`<section class="panel stack"><h3>Prima di andare a letto</h3><ul class="todo">${todo.map(x=>`<li>${x}</li>`).join("")}</ul></section>`}});
   const exp=(S.inventory||[]).filter(it=>it.exp&&daysUntil(it.exp)<=5).sort((a,b)=>a.exp.localeCompare(b.exp));
   el.innerHTML=duoNews()+(S.cook&&!GUEST?`<section class="panel row between"><p><b>Stavi cucinando.</b></p><button class="btn go" type="button" id="oggiCook">Riprendi</button></section>`:"")+body
-   +`<section class="panel stack period"><h3>${esc(pd.t)}</h3><p>${esc(pd.x)}</p><div class="pstrip">${pd.r.map(R).filter(r=>r&&fits(r)).map(card).join("")}</div></section>`
-   +(exp.length?`<section class="panel stack"><h3>Sta per scadere</h3><ul class="todo">${exp.map(it=>{const d=daysUntil(it.exp);return`<li><b>${esc(it.name)}</b>, ${d<0?"scaduto":d===0?"oggi":d===1?"domani":`tra ${d} giorni`}</li>`}).join("")}</ul></section>`:"")
+   +(exp.length?`<section class="stack"><h3>Sta per scadere</h3><ul class="tiles">${exp.map(it=>{const d=daysUntil(it.exp);return`<li>${ico(it.name)}<b>${esc(it.name)}</b><span>${d<0?"scaduto":d===0?"oggi":d===1?"domani":`tra ${d} giorni`}</span></li>`}).join("")}</ul></section>`:"")
+   +`<section class="stack period"><h3>${esc(pd.t)}</h3><p>${esc(pd.x)}</p><div class="pstrip">${pd.r.map(R).filter(r=>r&&fits(r)).map(card).join("")}</div></section>`
    +(PB&&!pfDiet(PB).no.includes("carne")?meatTrend():"");
   bindDuoNews(el);bindRates(el);bindSupps(el);bindCards(el,"oggi");
-  el.querySelectorAll("[data-d][data-t]").forEach(t=>t.addEventListener("click",()=>{const ti=iso(new Date());if(!(ti>=S.weekStart&&ti<=iso(addDays(S.weekStart,6)))&&S.alt)orderWeeks();openEditor(+t.dataset.d,t.dataset.t)}));
-  el.querySelectorAll("[data-go2]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.go2)));const oc=el.querySelector("#oggiCook");oc&&oc.addEventListener("click",()=>{if(S.alt&&S.cook.ws===S.alt.weekStart)swapWeek();openCook()});drawCanvases()}
+  const again=()=>{const y=scrollY;renderOggi();scrollTo(0,y)};const cur=()=>oggiD===null?Math.max(0,todayIdx()):oggiD;
+  el.querySelectorAll("[data-od]").forEach(b=>b.addEventListener("click",()=>{oggiD=+b.dataset.od;again()}));el.querySelectorAll("[data-ow]").forEach(b=>b.addEventListener("click",()=>{oggiW=b.dataset.ow;again()}));
+  el.querySelectorAll("[data-ate]").forEach(b=>b.addEventListener("change",()=>{toggleAte(cur(),b.dataset.ate,duoOn()?oggiW:"a");again()}));
+  el.querySelectorAll("[data-sw]").forEach(b=>b.addEventListener("click",()=>{const n=quickSwap(cur(),b.dataset.sw,duoOn()?oggiW:"a");toast(n||"Non trovo un'alternativa: tocca il pasto e scegli tu");again()}));
+  el.querySelectorAll("[data-d][data-t]").forEach(t=>t.addEventListener("click",()=>openEditor(+t.dataset.d,t.dataset.t)));
+  el.querySelectorAll("[data-go2]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.go2)));const oc=el.querySelector("#oggiCook");oc&&oc.addEventListener("click",()=>{if(S.alt&&S.cook.ws===S.alt.weekStart)swapWeek();openCook()})}
 
 /* ============ PROFILO DELL'ALTRA PERSONA ============ */
 const FISH_OPT=[["mai","Mai"],["poco","Al massimo un pasto, mai azzurro"],["si","Come me"]];

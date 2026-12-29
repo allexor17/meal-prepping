@@ -17,6 +17,8 @@ App di meal prep (PWA), personalizzabile: chi la apre per la prima volta fa un q
 - `data.js` · ricettario (pasti, cereali, sughi, fermentati, dolci) con le etichette per la personalizzazione (`META`: carboidrati, difficoltà, buona fredda, termos, friggitrice ad aria, utensili che cambiano i tempi), frutta di stagione, colazioni e spuntini, mappa delle piante
 - `prices.js` · prezzi Coop stimati
 - `profile.js` · il profilo: diete, allergie, gusti, quantità, utensili, abilità e tempo; quali ricette vanno bene (`whyNot`), quanto grandi fare le porzioni (`portionFactors`), tempi con gli utensili (`effTimes`), diagnosi quando le ricette sono poche, sblocchi con gli utensili nuovi, questionario e schermata Profilo
+- `disegni.js` · illustrazioni: sceglie il disegno di ogni ingrediente dal nome, compone il piatto delle ricette nuove, stima fibre e grassi; `disegni-indice.js` è generato
+- `img/` · le illustrazioni: `ingredienti.webp` (tavola unica) e `p/<ricetta>.webp`. Si rifanno con `strumenti/genera.js` (vedi sotto)
 - `nutri.js` · valori degli ingredienti: calcola calorie, proteine e carboidrati di una ricetta e legge una ricetta incollata come testo
 - `duo.js` · la cucina per due: profilo dell'altra persona, chi mangia cosa, generatore a due, settimana in corso e settimana prossima
 - `app.js` · stato e salvataggio, calcoli per persona, generatore per una persona, ricette, Casa (inventario con scadenze e priorità, sughi da freezer, fermentati), dolci
@@ -25,6 +27,8 @@ App di meal prep (PWA), personalizzabile: chi la apre per la prima volta fa un q
 - `oggi.js` · schermata Oggi, consigli del periodo, voti ai piatti, profilo dell'altra persona, settimana condivisa con un link, esportazione nel calendario
 - `extras.js` · guida frigo, illustrazioni e avvio (questionario per chi è nuovo)
 - `mealprep/sw.js` · funzionamento offline (cambiare VERSION a ogni aggiornamento; cache `schiscia-*`)
+
+Illustrazioni (cartella `strumenti/`, non serve all'app per funzionare): `arte.js` disegna gli ingredienti, `piatti.js` dipinge i piatti a partire dal campo `draw` di ogni ricetta in `data.js`, `colazioni.js` descrive colazioni e spuntini, `icona.js` fa l'icona. Dopo aver aggiunto una ricetta a `data.js`: `node strumenti/genera.js` (serve Playwright). Le ricette aggiunte dall'app non hanno un disegno loro: mostrano i loro ingredienti su un piatto, oppure la foto scattata.
 
 Come funziona la personalizzazione:
 
@@ -41,7 +45,7 @@ Come funziona la cucina per due (`S.partner`):
 - `S.partner.from` è il lunedì da cui si cucina in due: le settimane precedenti restano per una persona. `S.alt` contiene l'altra settimana (in corso o prossima).
 - Il link della settimana contiene menu, porzioni e spesa. Non contiene integratori, peso, allergie e foto. I due telefoni non si sincronizzano: dopo una modifica si rimanda il link.
 
-Chi usava l'app prima dei profili riceve un profilo uguale alle regole di allora: pescetariana, 1800 kcal e 80–100 g di proteine al giorno, niente piccante, 30 piante a settimana, un fermentato al giorno, pesce azzurro almeno una volta. La versione di prima è salvata nel branch `versione-originale`; quella per una sola persona, prima della cucina per due, nel branch `versione-singola`.
+Chi usava l'app prima dei profili riceve un profilo uguale alle regole di allora: pescetariana, 1800 kcal e 80–100 g di proteine al giorno, niente piccante, 30 piante a settimana, un fermentato al giorno, pesce azzurro almeno una volta. La versione di prima è salvata nel branch `versione-originale`; quella per una sola persona, prima della cucina per due, nel branch `versione-singola`; quella per due con la grafica azzurra nel branch `versione-azzurra`.
 
 ## Oblò (cartella `lavatrice/`)
 

@@ -2,7 +2,7 @@
 const per=w=>{const n=nameOfW(w);return n==="Tu"?"per te":`per ${n}`};
 const tag=(w,t)=>`<em class="who ${w}">${esc(t||nameOfW(w))}</em>`;
 const shortWeek=ws=>{const a=addDays(ws,0),b=addDays(ws,4);return a.getMonth()===b.getMonth()?`${a.getDate()}–${b.getDate()} ${MONTHS[b.getMonth()]}`:`${a.getDate()} ${MONTHS[a.getMonth()]} – ${b.getDate()} ${MONTHS[b.getMonth()]}`};
-function thumb(r){if(r.photo)return`<img class="thumb" src="${r.photo}" alt="">`;if(r.draw)return`<canvas class="thumb" data-draw="${r.id}" aria-hidden="true"></canvas>`;return`<span class="thumb ph" aria-hidden="true">${esc(((r.name||"?").trim()[0]||"?").toUpperCase())}</span>`}
+const thumb=r=>dishHTML(r,"thumb");
 function whoBadge(r){if(!PB||r.role!=="main")return"";const w=whoFor(r);return w==="ab"?`<span class="wb ab">in due</span>`:w==="a"?`<span class="wb a">${esc(nameA())}</span>`:w==="b"?`<span class="wb b">${esc(nameB())}</span>`:""}
 function whoLine(r){if(!PB||!["main","base","side"].includes(r.role))return"";const w=whoFor(r);if(w==="ab")return`<p class="small muted">Va bene a tutti e due.</p>`;
   if(w==="a"){const x=whyNotB(r)[0];return`<p class="small">${tag("a")} la mangia, ${tag("b")} no: ${esc(x?x.t:"")}.</p>`}if(w==="b"){const x=whyNot(r)[0];return`<p class="small">${tag("b")} la mangia, ${tag("a")} no: ${esc(x?x.t:"")}.</p>`}return""}
@@ -14,44 +14,46 @@ function renderSwitch(){const el=document.getElementById("weekSwitch"),on=["sett
   el.innerHTML=`<button type="button" aria-pressed="${!n}" data-wk="cur">${shortWeek(cur.weekStart)}</button>${nx?`<button type="button" aria-pressed="${n}" data-wk="next">${shortWeek(nx.weekStart)}</button>`:GUEST?"":`<button type="button" class="add" data-wk="plan">Prepara la prossima</button>`}`;
   el.querySelectorAll("[data-wk]").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.wk;if(k==="plan"){const g=planNext();toast(g&&g.note||"Settimana prossima pronta");show(view);return}if((k==="next")!==isNextView()){swapWeek();show(view)}}))}
 
-/* ============ LA SCHISCIA: UN PASTO VISTO DALL'ALTO ============ */
-function tin(d,i,m,o={}){const s=d[m],e=eaters(s,i,m),duo=duoOn(),two=e.length===2,iss=s.lock?[]:slotIssues(s,i,m),st=slotStatus(s,i+1);
-  const a=e.includes("a")?mainOf(s,"a"):null,b=duo&&e.includes("b")?mainOf(s,"b"):null,fork=two&&a!==b;const one=a||b;
-  const nut=w=>{const n=slotNut(s,w);return numsOf(w)&&(n.k||n.p)?`<span class="n ${duo?w:""}">${n.k} kcal · ${n.p} g</span>`:""};
-  const empty=`<span class="dish muted">Tocca per scegliere</span>`;
-  const cell=(r,cls,t)=>`<span class="cell ${cls}">${t||""}${r?`${thumb(r)}<span class="dish">${esc(nameOf(r))}</span>`:empty}</span>`;
+/* ============ UN PASTO ============ */
+/* tutto quello che serve per disegnarlo, uguale per Oggi e per la settimana */
+function mealInfo(d,i,m){const s=d[m],e=eaters(s,i,m),duo=duoOn(),two=e.length===2,iss=s.lock?[]:slotIssues(s,i,m),st=slotStatus(s,i+1);
+  const a=e.includes("a")?mainOf(s,"a"):null,b=duo&&e.includes("b")?mainOf(s,"b"):null,fork=two&&a!==b;
   const baseR=s.b&&R(s.b)&&e.some(w=>eatsBase(s,w))?R(s.b):null,sideR=s.s&&R(s.s),kR=s.k&&R(s.k)&&R(s.k).role!=="main"?R(s.k):null;
-  const small=[baseR&&`<span class="cell c-s">${esc(baseR.name)}${two&&e.filter(w=>eatsBase(s,w)).length===1?` <small>solo ${esc(per(e.find(w=>eatsBase(s,w))))}</small>`:""}</span>`,sideR&&`<span class="cell c-s">${esc(nameOf(sideR))}</span>`,kR&&`<span class="cell c-s">${esc(kR.name)}</span>`].filter(Boolean);
-  const adds=(list,w)=>(list||[]).map(B).filter(Boolean).map(x=>`<span class="plus ${duo?w:""}">+ ${esc(x.name.toLowerCase())}</span>`).join("");
-  const inv=[...new Set(["m","q","b","s"].flatMap(k=>s[k]&&R(s[k])?recipeInv(R(s[k])).used:[]))];const stock=stockMain(s);
-  return`<button class="tin${fork?" fork":""}${e.length?"":" off"}${o.big?" big":""}" type="button" data-d="${i}" data-t="${m}">
-    <span class="tin-h"><b>${m==="p"?"Pranzo":"Cena"}</b>${s.lock?`<span class="lock">già cucinato</span>`:""}<span class="nuts">${e.map(nut).join("")}</span></span>
-    ${e.length?`<span class="tin-g n${small.length}">${fork?cell(a,"c-a",tag("a"))+cell(b,"c-b",tag("b")):cell(one,"c-m"+(duo&&!two?` c-${e[0]}`:""),duo&&!two?tag(e[0],`solo ${per(e[0])}`):"")}${small.join("")}</span>`:`<span class="tin-off">Nessuno a tavola: qui non si cucina</span>`}
-    ${(()=>{const f=[st&&st.k!=="fr"?`<span class="tape ${st.k}">${st.t}</span>`:"",stock?`<span class="plus home">già pronto nelle scorte</span>`:"",adds(s.x,"a"),duo?adds(s.y,"b"):"",inv.length?`<span class="plus home">da casa: ${esc(inv.map(x=>x.name).join(", "))}</span>`:"",s.n?`<span class="plus">${esc(s.n)}</span>`:"",iss.length?`<span class="plus bad">non va più: ${esc(iss[0].name.toLowerCase())}, ${esc(iss[0].t)}</span>`:""].filter(Boolean).join("");return e.length&&f?`<span class="tin-f">${f}</span>`:""})()}
-  </button>`}
-function slim(d,i,t){const x=d.sn[t],s=x.id&&SN(x.id),f=x.f&&FRT(x.f);
-  return`<button class="slim" type="button" data-d="${i}" data-t="${t}"><b>${t==="col"?"Colazione":"Spuntino"}</b><span>${s?esc(s.name)+(s.fruit&&f?`: ${esc(f.label)}`:""):"tocca per scegliere"}</span>${s&&s.ferm?`<i>fermentato</i>`:""}</button>`}
+  const extra=[baseR&&baseR.name+(two&&e.filter(w=>eatsBase(s,w)).length===1?` (solo ${per(e.find(w=>eatsBase(s,w)))})`:""),sideR&&nameOf(sideR),kR&&kR.name].filter(Boolean);
+  const adds=(list,w)=>(list||[]).map(B).filter(Boolean).map(x=>({w:duo?w:"",t:x.name.toLowerCase()}));
+  const inv=[...new Set(["m","q","b","s"].flatMap(k=>s[k]&&R(s[k])?recipeInv(R(s[k])).used:[]))];
+  const tags=[s.lock?`<span class="flag">già cucinato</span>`:"",st&&st.k!=="fr"?`<span class="tape ${st.k}">${st.t}</span>`:"",stockMain(s)?`<span class="flag">già pronto in freezer</span>`:"",inv.length?`<span class="flag home">da casa: ${esc(inv.map(x=>x.name).join(", "))}</span>`:"",s.n?`<span class="flag">${esc(s.n)}</span>`:"",iss.length?`<span class="flag bad">non va più: ${esc(iss[0].name.toLowerCase())}, ${esc(iss[0].t)}</span>`:""].filter(Boolean).join("");
+  return{s,e,duo,two,a,b,fork,one:a||b,extra,plus:[...adds(s.x,"a"),...(duo?adds(s.y,"b"):[])],tags}}
+const nutTag=(s,w,duo)=>{const n=slotNut(s,w);return numsOf(w)&&(n.k||n.p)?`<span class="n ${duo?w:""}">${duo?`${esc(nameOfW(w))} `:""}${n.k} kcal · ${n.p} g</span>`:""};
+/* casella della settimana: il piatto, il nome, cosa lo accompagna */
+function mealCell(d,i,m){const x=mealInfo(d,i,m),lab=m==="p"?"Pranzo":"Cena";const one=(r,w)=>`<span class="mc-d">${r?thumb(r):`<span class="thumb mix n0"></span>`}${w?tag(w):""}<b>${r?esc(nameOf(r)):"Tocca per scegliere"}</b></span>`;
+  if(!x.e.length)return`<button class="mc off" type="button" data-d="${i}" data-t="${m}"><span class="mc-l">${lab}</span><span class="small muted">Nessuno a tavola</span></button>`;
+  return`<button class="mc${x.fork?" fork":""}" type="button" data-d="${i}" data-t="${m}"><span class="mc-l">${lab}</span>${x.fork?`<span class="mc-two">${one(x.a,"a")}${one(x.b,"b")}</span>`:one(x.one,x.duo&&!x.two?x.e[0]:"")}
+    ${x.extra.length||x.plus.length?`<span class="mc-x">${[...x.extra.map(t=>esc(t)),...x.plus.map(p=>`<i class="${p.w}">${esc(p.t)}</i>`)].map(t=>`<span>+ ${t}</span>`).join("")}</span>`:""}
+    <span class="nuts">${x.e.map(w=>nutTag(x.s,w,x.duo)).join("")}</span>${x.tags?`<span class="mc-t">${x.tags}</span>`:""}</button>`}
+function snackCell(d,i,t){const x=d.sn[t],s=x.id&&SN(x.id),f=x.f&&FRT(x.f);
+  return`<button class="sc" type="button" data-d="${i}" data-t="${t}">${snackHTML(x)}<span><span class="mc-l">${t==="col"?"Colazione":"Spuntino"}</span><b>${s?esc(s.name.replace(/ e frutta$/,"").replace(/^Frutta e (.)/,(m,c)=>c.toUpperCase())):"Tocca per scegliere"}</b>${s&&s.fruit&&f?`<small>+ ${esc(f.label)}</small>`:""}${s&&s.ferm?`<small class="fer">fermentato</small>`:""}</span></button>`}
 function dayNums(d,i){const duo=duoOn(),ferm=!S.profile||S.profile.goals.ferm;const one=w=>{const n=dayNut(d,w,i),T=dayT(w,i);if(!numsOf(w)||!T.k)return"";const tol=Math.max(60,Math.round(100*T.k/1800)),kOk=Math.abs(n.k-T.k)<=tol,pOk=n.p>=T.pmin&&n.p<=T.pmax+(duo?10:0),cOk=!T.carb||n.c<=T.carb;
     return`<span class="dn ${duo?w:""}">${duo?`<em>${esc(nameOfW(w))}</em>`:""}<span class="${kOk?"":"off"}">${n.k} kcal</span><span class="${pOk?"":"off"}">${n.p} g prot.</span>${T.carb?`<span class="${cOk?"":"off"}">${n.c} g carbo</span>`:""}</span>`};
   return`<div class="daynums">${one("a")}${duo?one("b"):""}${ferm&&!dayFerm(d)?`<span class="dn"><span class="off">manca un fermentato</span></span>`:""}</div>`}
 const MM=["Lun","Mar","Mer","Gio","Ven"];
-function weekMap(){const sp=weekSplit(),mt=weekMeat(),p=S.partner;
-  return`<div class="wmap"><div class="wgrid" role="img" aria-label="${sp.same} pasti uguali, ${sp.fork} con due piatti diversi">${MM.map((n,i)=>`<span class="wd">${n}</span>${["p","c"].map(m=>{const c=sp.map.find(x=>x.i===i&&x.m===m);return`<i class="wc ${c?c.k:"off"}"></i>`}).join("")}`).join("")}</div>
-    <div class="wtext"><p class="lead"><b>${sp.same} ${sp.same===1?"pasto uguale":"pasti uguali"}</b>${sp.fork?`, <b>${sp.fork}</b> ${sp.fork===1?"a bivio":"a bivio"}`:""}${sp.solo?`, ${sp.solo} da soli`:""}.</p>
-      <p class="small">${sp.fork?`Nei pasti a bivio base e contorno restano in comune: cambia solo il piatto principale.`:"Cucinate tutto una volta sola."} ${PB&&!pfDiet(PB).no.includes("carne")?`Carne ${per("b")}: <b>${mt.n} su ${p.meat}</b>${mt.red?`, di cui ${mt.red} rossa`:""}.`:""}</p></div></div>`}
+function weekPills(){const p=[],pl=weekPlants(S.week,S.addons),G=(S.profile||legacyProfile()).goals,{plan}=thePlan();
+  if(duoOn()){const sp=weekSplit(),mt=weekMeat();p.push(`${sp.same} ${sp.same===1?"pasto uguale":"pasti uguali"}`);if(sp.fork)p.push(`${sp.fork} con due piatti`);if(sp.solo)p.push(`${sp.solo} da soli`);if(!pfDiet(PB).no.includes("carne"))p.push(`Carne ${per("b")}: ${mt.n} su ${S.partner.meat}`)}
+  if(G.plants)p.push(`${pl.set.size} piante`);if(plan&&plan.end)p.push(`Domenica: ${fmtDur(plan.end)}`);
+  return`<div class="pills">${p.map(x=>`<span>${esc(x)}</span>`).join("")}</div>`}
 const MENU_WHY=()=>{const P=S.profile||legacyProfile(),T=dayT();const b=[];if(duoOn())return"";b.push(`Menu ${MENU_ADJ[P.diet]||""}${P.carbs==="keto"?" chetogenico":P.carbs==="low"?" con pochi carboidrati":""}, ricette di stagione`);if(showNums())b.push(`${T.k} kcal e ${T.pmin}–${T.pmax} g di proteine ${T.full?"al giorno":"nei pasti che prepari"}`);return b.join(", ")+"."};
 function renderWeek(){
   const pl=planned(),moves=computeMoves(),nb=document.getElementById("newsBox");
   const filled=S.week.some((d,i)=>["p","c"].some(m=>pl[m]&&slotFilled(d[m])));
   nb.innerHTML=newsCard()+(filled?"":`<div class="warnbox stack"><h4>Questa settimana è vuota</h4><p class="small">Con il profilo così non trovo abbastanza ricette per riempirla.</p>${diagnoseHTML(diagnose())}<div class="row"><button class="btn sm" type="button" id="emptyProf">Apri il profilo</button></div></div>`);bindNews(nb);
   const ep=nb.querySelector("#emptyProf");ep&&ep.addEventListener("click",()=>show("profilo"));
-  document.getElementById("weekIntro").innerHTML=duoOn()?weekMap():`<p class="small">${MENU_WHY()}</p>`;
-  document.getElementById("dayStrip").innerHTML=DAYS.map((n,i)=>`<a href="#g${i}" data-go="${i}">${MM[i]} <b>${addDays(S.weekStart,i).getDate()}</b></a>`).join("");
+  document.getElementById("weekIntro").innerHTML=weekPills()+(duoOn()?"":`<p class="small muted">${MENU_WHY()}</p>`);
+  document.getElementById("dayStrip").innerHTML=DAYS.map((n,i)=>`<a href="#g${i}" data-go="${i}"${iso(addDays(S.weekStart,i))===iso(new Date())?' class="now"':""}><small>${MM[i]}</small><b>${addDays(S.weekStart,i).getDate()}</b></a>`).join("");
   document.querySelectorAll("[data-go]").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();const t=document.getElementById("g"+a.dataset.go);t&&t.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"})}));
   const mv=(k,l)=>moves[k]?`<p class="moveline"><span class="tape fz">${l}</span> dal freezer al frigo: ${esc([...moves[k]].join(", "))}</p>`:"";
   const days=document.getElementById("days");
-  days.innerHTML=mv(0,"domenica sera")+S.week.map((d,i)=>`<section class="dayrow" id="g${i}"><div class="dayhead"><h2>${DAYS[i]} <span>${fmtDate(addDays(S.weekStart,i))}</span></h2>${dayNums(d,i)}</div>
-      ${renderSuppRow(d,i)}<div class="meals">${pl.col?slim(d,i,"col"):""}${pl.p?tin(d,i,"p"):""}${pl.spu?slim(d,i,"spu"):""}${pl.c?tin(d,i,"c"):""}</div>${i<4?mv(i+1,"stasera"):""}</section>`).join("");
+  days.innerHTML=mv(0,"domenica sera")+S.week.map((d,i)=>`<section class="dayrow" id="g${i}"><div class="dayhead"><h2><i>${DAYS[i]}</i> <span>${fmtDate(addDays(S.weekStart,i))}</span></h2>${dayNums(d,i)}</div>
+      <div class="dgrid">${pl.p?mealCell(d,i,"p"):""}${pl.c?mealCell(d,i,"c"):""}</div>${pl.col||pl.spu?`<div class="dgrid sn">${pl.col?snackCell(d,i,"col"):""}${pl.spu?snackCell(d,i,"spu"):""}</div>`:""}${renderSuppRow(d,i)}${i<4?mv(i+1,"stasera"):""}</section>`).join("");
   bindTiles(days);bindSupps(days);renderVariety();renderCostBox(document.getElementById("weekCost"));renderAddons();renderChecks();drawCanvases()}
 function bindTiles(root){root.querySelectorAll("[data-d][data-t]").forEach(t=>t.addEventListener("click",()=>openEditor(+t.dataset.d,t.dataset.t)))}
 
@@ -174,13 +176,13 @@ function renderShop(){
   const tools=document.getElementById("shopTools");tools.innerHTML=`<div class="row">${[["tutto","Tutto"],["manca",`Da comprare (${todo.length})`],...(duo?[["giri","Dividiamoci i reparti"]]:[])].map(([k,l])=>`<button class="chip" type="button" data-sfl="${k}" aria-pressed="${shopF===k}">${l}</button>`).join("")}</div>`;
   tools.querySelectorAll("[data-sfl]").forEach(b=>b.addEventListener("click",()=>{shopF=b.dataset.sfl;renderShop()}));
   const m=weekMonth(),fruitSwap=i=>i.src.includes("frutta")?`<select class="swap" data-swap="${esc(i.k)}" aria-label="Sostituisci ${esc(i.n)}"><option value="">non c'è? sostituisci con…</option>${FRUITS.slice().sort((a,b)=>b.months.includes(m)-a.months.includes(m)).filter(f=>f.n.toLowerCase()!==i.k).map(f=>`<option value="${f.id}">${esc(f.label)}${f.months.includes(m)?"":" (fuori stagione)"}</option>`).join("")}</select>`:"";
-  const row=(i,rep)=>{const c=rep==="Basi"?null:itemCost(i),e=priceEntry(i.n);return`<div class="item${have.has(i.k)?" have":""}"><input type="checkbox" id="s-${esc(i.k)}" data-k="${esc(i.k)}" ${have.has(i.k)?"checked":""}><label for="s-${esc(i.k)}">${esc(i.n)}${duo&&i.who.length===1?` ${tag(i.who,`solo ${per(i.who)}`)}`:""}</label><span class="qty">${esc(mergeQ(i.q))}</span>
+  const row=(i,rep)=>{const c=rep==="Basi"?null:itemCost(i),e=priceEntry(i.n);return`<div class="item${have.has(i.k)?" have":""}">${ico(i.n)}<input type="checkbox" id="s-${esc(i.k)}" data-k="${esc(i.k)}" ${have.has(i.k)?"checked":""}><label for="s-${esc(i.k)}">${esc(i.n)}${duo&&i.who.length===1?` ${tag(i.who,`solo ${per(i.who)}`)}`:""}</label><span class="qty">${esc(mergeQ(i.q))}</span>
       <div class="src"><span>${esc(i.src.join(", "))}</span><span class="row">${rep==="Basi"?"":`<button class="price" type="button" data-pk="${esc(i.k)}">${c?euroD(c.min,c.max):"aggiungi prezzo"}</button>`}<button class="linkbtn" type="button" data-pan="${esc(i.k)}">ce l'ho</button></span></div>${fruitSwap(i)?`<div class="src">${fruitSwap(i)}</div>`:""}
       ${editingPrice===i.k?`<div class="priceedit"><label>Confezione<input type="text" id="pe-size" value="${e?esc(e.unit==="pack"?"1":`${e.size} ${e.unit}`):""}" placeholder="500 g"></label><label>Prezzo €<input type="number" step="0.01" min="0" id="pe-price" value="${e?((e.min+e.max)/2).toFixed(2):""}"></label><button class="btn sm" type="button" id="pe-save">Salva</button></div>`:""}</div>`};
   const vis=shopF==="manca"?items.filter(i=>!have.has(i.k)):items;const reps=list=>list.map(rep=>{const its=vis.filter(i=>i.r===rep);return its.length?`<h3 class="rep">${rep==="Basi"?"Basi: probabilmente le avete già":rep}</h3>${its.map(i=>row(i,rep)).join("")}`:""}).join("");
   let h="";if(shopF==="giri"&&duo){const g=splitReps(items);h=["a","b"].map(w=>`<div class="giro ${w}"><div class="row between"><h3>${tag(w)} ${w==="a"&&!GUEST?"prendi":"prende"} ${items.filter(i=>g[w].includes(i.r)&&!have.has(i.k)).length} cose</h3><button class="btn sm" type="button" data-send="${w}">Manda</button></div>${reps(REPARTI.filter(r=>g[w].includes(r)))}</div>`).join("")+reps(["Basi"])}else h=reps(REPARTI);
   if(!vis.length)h+=`<p class="muted">${all.length?"Avete tutto.":"La settimana è vuota."}</p>`;
-  if(inPantry.length)h+=`<h3 class="rep">Già in casa</h3><p class="small muted">Dalla sezione Casa: non sono nel costo. Controllate che bastino; se una cosa è finita, toccate "finito" e torna in lista.</p>`+inPantry.map(i=>{const it=invFind(i.n);return`<div class="item have"><span></span><label>${esc(i.n)}</label><span class="qty">${esc(mergeQ(i.q))}</span><div class="src"><span>${esc(it.name)}${it.qty?", "+esc(it.qty):""} (${it.where})</span><button class="linkbtn" type="button" data-unpan="${esc(it.id)}">finito</button></div></div>`}).join("");
+  if(inPantry.length)h+=`<h3 class="rep">Già in casa</h3><p class="small muted">Dalla sezione Casa: non sono nel costo. Controllate che bastino; se una cosa è finita, toccate "finito" e torna in lista.</p>`+inPantry.map(i=>{const it=invFind(i.n);return`<div class="item have">${ico(i.n)}<span></span><label>${esc(i.n)}</label><span class="qty">${esc(mergeQ(i.q))}</span><div class="src"><span>${esc(it.name)}${it.qty?", "+esc(it.qty):""} (${it.where})</span><button class="linkbtn" type="button" data-unpan="${esc(it.id)}">finito</button></div></div>`}).join("");
   h+=`<p class="small muted foot">${S.profile&&S.profile.legacy?PRICE_SOURCE:PRICE_SOURCE_GENERIC}</p>`;
   const el=document.getElementById("shop");el.innerHTML=h;
   el.querySelectorAll("input[type=checkbox]").forEach(cb=>cb.addEventListener("change",()=>{const s=new Set(S.have);cb.checked?s.add(cb.dataset.k):s.delete(cb.dataset.k);S.have=[...s];save();renderShop()}));
